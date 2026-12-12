@@ -73,12 +73,15 @@ public class ParentDao {
         m.setDropStopLat(rs.getBigDecimal("drop_stop_lat"));
         m.setDropStopLon(rs.getBigDecimal("drop_stop_lon"));
 
+        try {
+            m.setDriverName(rs.getString("driver_name"));
+            m.setDriverPhone(rs.getString("driver_phone"));
+        } catch (Exception ignored) {}
+
         int tripId = rs.getInt("active_trip_id");
         if (!rs.wasNull()) {
             m.setActiveTripId(tripId);
             m.setIsTripActive(true);
-            m.setDriverName(rs.getString("driver_name"));
-            m.setDriverPhone(rs.getString("driver_phone"));
         } else {
             m.setIsTripActive(false);
         }
@@ -140,8 +143,13 @@ public class ParentDao {
         String sql = """
             SELECT
                 m.id, m.parent_id, m.student_id, m.relationship,
-                m.assigned_bus_id, m.assigned_route_id, m.pickup_stop_id, m.drop_stop_id,
-                m.pickup_time, m.drop_time, m.created_at,
+                COALESCE(r.assigned_bus_id, s.assigned_bus_id, m.assigned_bus_id) AS assigned_bus_id,
+                COALESCE(m.assigned_route_id, s.assigned_route_id) AS assigned_route_id,
+                COALESCE(m.pickup_stop_id, s.pickup_stop_id) AS pickup_stop_id,
+                COALESCE(m.drop_stop_id, s.drop_stop_id) AS drop_stop_id,
+                COALESCE(m.pickup_time, s.pickup_time) AS pickup_time,
+                COALESCE(m.drop_time, s.drop_time) AS drop_time,
+                m.created_at,
                 su.full_name AS student_name,
                 s.roll_number AS student_roll_number,
                 s.category AS student_category,
@@ -159,18 +167,20 @@ public class ParentDao {
                 dstop.latitude AS drop_stop_lat,
                 dstop.longitude AS drop_stop_lon,
                 t.id AS active_trip_id,
-                du.full_name AS driver_name,
-                d.phone AS driver_phone
+                COALESCE(du.full_name, rdu.full_name) AS driver_name,
+                COALESCE(d.phone, rd.phone) AS driver_phone
             FROM parent_student_map m
             JOIN students s ON m.student_id = s.id
             JOIN users su ON s.user_id = su.id
-            LEFT JOIN buses b ON m.assigned_bus_id = b.id
-            LEFT JOIN routes r ON m.assigned_route_id = r.id
-            LEFT JOIN bus_stops pstop ON m.pickup_stop_id = pstop.id
-            LEFT JOIN bus_stops dstop ON m.drop_stop_id = dstop.id
+            LEFT JOIN routes r ON COALESCE(m.assigned_route_id, s.assigned_route_id) = r.id
+            LEFT JOIN buses b ON COALESCE(r.assigned_bus_id, s.assigned_bus_id, m.assigned_bus_id) = b.id
+            LEFT JOIN bus_stops pstop ON COALESCE(m.pickup_stop_id, s.pickup_stop_id) = pstop.id
+            LEFT JOIN bus_stops dstop ON COALESCE(m.drop_stop_id, s.drop_stop_id) = dstop.id
             LEFT JOIN trips t ON b.id = t.bus_id AND t.status = 'active'
             LEFT JOIN drivers d ON t.driver_id = d.id
             LEFT JOIN users du ON d.user_id = du.id
+            LEFT JOIN drivers rd ON r.assigned_driver_id = rd.id
+            LEFT JOIN users rdu ON rd.user_id = rdu.id
             WHERE m.parent_id = ?
             ORDER BY m.id ASC
         """;
@@ -181,8 +191,13 @@ public class ParentDao {
         String sql = """
             SELECT
                 m.id, m.parent_id, m.student_id, m.relationship,
-                m.assigned_bus_id, m.assigned_route_id, m.pickup_stop_id, m.drop_stop_id,
-                m.pickup_time, m.drop_time, m.created_at,
+                COALESCE(r.assigned_bus_id, s.assigned_bus_id, m.assigned_bus_id) AS assigned_bus_id,
+                COALESCE(m.assigned_route_id, s.assigned_route_id) AS assigned_route_id,
+                COALESCE(m.pickup_stop_id, s.pickup_stop_id) AS pickup_stop_id,
+                COALESCE(m.drop_stop_id, s.drop_stop_id) AS drop_stop_id,
+                COALESCE(m.pickup_time, s.pickup_time) AS pickup_time,
+                COALESCE(m.drop_time, s.drop_time) AS drop_time,
+                m.created_at,
                 su.full_name AS student_name,
                 s.roll_number AS student_roll_number,
                 s.category AS student_category,
@@ -200,18 +215,20 @@ public class ParentDao {
                 dstop.latitude AS drop_stop_lat,
                 dstop.longitude AS drop_stop_lon,
                 t.id AS active_trip_id,
-                du.full_name AS driver_name,
-                d.phone AS driver_phone
+                COALESCE(du.full_name, rdu.full_name) AS driver_name,
+                COALESCE(d.phone, rd.phone) AS driver_phone
             FROM parent_student_map m
             JOIN students s ON m.student_id = s.id
             JOIN users su ON s.user_id = su.id
-            LEFT JOIN buses b ON m.assigned_bus_id = b.id
-            LEFT JOIN routes r ON m.assigned_route_id = r.id
-            LEFT JOIN bus_stops pstop ON m.pickup_stop_id = pstop.id
-            LEFT JOIN bus_stops dstop ON m.drop_stop_id = dstop.id
+            LEFT JOIN routes r ON COALESCE(m.assigned_route_id, s.assigned_route_id) = r.id
+            LEFT JOIN buses b ON COALESCE(r.assigned_bus_id, s.assigned_bus_id, m.assigned_bus_id) = b.id
+            LEFT JOIN bus_stops pstop ON COALESCE(m.pickup_stop_id, s.pickup_stop_id) = pstop.id
+            LEFT JOIN bus_stops dstop ON COALESCE(m.drop_stop_id, s.drop_stop_id) = dstop.id
             LEFT JOIN trips t ON b.id = t.bus_id AND t.status = 'active'
             LEFT JOIN drivers d ON t.driver_id = d.id
             LEFT JOIN users du ON d.user_id = du.id
+            LEFT JOIN drivers rd ON r.assigned_driver_id = rd.id
+            LEFT JOIN users rdu ON rd.user_id = rdu.id
             WHERE m.id = ?
         """;
         try {
@@ -277,17 +294,54 @@ public class ParentDao {
         }
     }
 
+    @Transactional
     public void linkChildToParent(int parentId, int studentId, String relationship,
                                   Integer busId, Integer routeId, Integer pickupStopId, Integer dropStopId,
                                   String pickupTime, String dropTime) {
+        String pTime = (pickupTime != null && !pickupTime.isBlank()) ? pickupTime : "07:45 AM";
+        String dTime = (dropTime != null && !dropTime.isBlank()) ? dropTime : "04:15 PM";
         String sql = """
             INSERT INTO parent_student_map
             (parent_id, student_id, relationship, assigned_bus_id, assigned_route_id, pickup_stop_id, drop_stop_id, pickup_time, drop_time)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
-        jdbcTemplate.update(sql, parentId, studentId, relationship, busId, routeId, pickupStopId, dropStopId,
-                (pickupTime != null && !pickupTime.isBlank()) ? pickupTime : "07:45 AM",
-                (dropTime != null && !dropTime.isBlank()) ? dropTime : "04:15 PM");
+        jdbcTemplate.update(sql, parentId, studentId, relationship, busId, routeId, pickupStopId, dropStopId, pTime, dTime);
+        if (busId != null || routeId != null || pickupStopId != null || dropStopId != null) {
+            jdbcTemplate.update("""
+                UPDATE students
+                SET assigned_bus_id = COALESCE(?, assigned_bus_id),
+                    assigned_route_id = COALESCE(?, assigned_route_id),
+                    pickup_stop_id = COALESCE(?, pickup_stop_id),
+                    drop_stop_id = COALESCE(?, drop_stop_id),
+                    pickup_time = COALESCE(?, pickup_time),
+                    drop_time = COALESCE(?, drop_time)
+                WHERE id = ?
+            """, busId, routeId, pickupStopId, dropStopId, pTime, dTime, studentId);
+        }
+    }
+
+    public ParentStudentMap findRawMapById(int mapId) {
+        return findMapById(mapId);
+    }
+
+    public int countSchoolPuLinkedChildren() {
+        Integer count = jdbcTemplate.queryForObject("""
+            SELECT COUNT(DISTINCT m.student_id)
+            FROM parent_student_map m
+            JOIN students s ON m.student_id = s.id
+            WHERE s.category IN ('school', 'pu')
+        """, Integer.class);
+        return count != null ? count : 0;
+    }
+
+    public int countSchoolPuParentsLinked() {
+        Integer count = jdbcTemplate.queryForObject("""
+            SELECT COUNT(DISTINCT m.parent_id)
+            FROM parent_student_map m
+            JOIN students s ON m.student_id = s.id
+            WHERE s.category IN ('school', 'pu')
+        """, Integer.class);
+        return count != null ? count : 0;
     }
 
     public void updateParentStudentMap(int mapId, String relationship,

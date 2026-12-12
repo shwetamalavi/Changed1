@@ -1,930 +1,1349 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{base :: htmlhead('School & PU Admin Dashboard - TRANSITX')}">
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TransitX | School &amp; PU Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" th:href="@{/css/school_pu_admin.css?v=1}">
 </head>
-<body class="admin-dashboard-page" style="background: #f8fafc; font-family: 'Inter', sans-serif;">
+<body>
 
-    <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<div id="spAdminApp"
+     class="sp-layout"
+     th:attr="data-initial-tab=${activeTab != null ? activeTab : 'live'},data-initial-cat=${activeCategory != null ? activeCategory : 'all'}">
 
-    <nav th:replace="~{base :: navbar}"></nav>
-    <div th:replace="~{base :: alerts}"></div>
+    <div id="spSidebarBackdrop" class="sp-sidebar-backdrop"></div>
 
-    <main class="main-content p-0" style="min-height: calc(100vh - 120px);">
-        <div class="admin-layout-wrapper" style="display: flex; min-height: calc(100vh - 120px);">
+    <!-- SIDEBAR -->
+    <aside id="spSidebar" class="sp-sidebar">
+        <div class="sp-brand">
+            <div>
+                <h1 class="sp-brand-title">TransitX</h1>
+                <div class="sp-brand-sub">School &amp; PU Admin</div>
+            </div>
+            <button id="spMobileCloseBtn" class="sp-mobile-close" type="button" aria-label="Close navigation">&times;</button>
+        </div>
 
-            <!-- ==================================================== -->
-            <!-- School & PU Admin Sidebar Navigation -->
-            <!-- ==================================================== -->
-            <aside class="admin-sidebar" style="width: 260px; background: #0f172a; color: #f8fafc; flex-shrink: 0; padding: 1.5rem 1rem; display: flex; flex-direction: column; justify-content: space-between;">
-                <div>
-                    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid #1e293b;">
-                        <div style="width: 42px; height: 42px; border-radius: 10px; background: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: white;">
-                            <i class="fa-solid fa-school"></i>
-                        </div>
-                        <div>
-                            <h3 style="font-size: 1.05rem; font-weight: 700; margin: 0; color: #ffffff;">School &amp; PU Admin</h3>
-                            <span style="font-size: 0.75rem; color: #10b981; font-weight: 600;">TRANSITX Portal</span>
-                        </div>
-                    </div>
+        <nav class="sp-nav" aria-label="School and PU sections">
+            <button type="button" class="sp-nav-item active" data-tab="live">
+                <span>Live map</span>
+            </button>
+            <button type="button" class="sp-nav-item" data-tab="buses">
+                <span>Buses</span>
+                <span class="sp-nav-count" id="badge-buses" th:text="${stats.total_buses}">0</span>
+            </button>
+            <button type="button" class="sp-nav-item" data-tab="drivers">
+                <span>Drivers</span>
+                <span class="sp-nav-count" id="badge-drivers" th:text="${stats.total_drivers}">0</span>
+            </button>
+            <button type="button" class="sp-nav-item" data-tab="students">
+                <span>Students</span>
+                <span class="sp-nav-count" id="badge-students" th:text="${stats.total_students}">0</span>
+            </button>
+            <button type="button" class="sp-nav-item" data-tab="parents">
+                <span>Parents</span>
+                <span class="sp-nav-count" id="badge-parents" th:text="${stats.total_parents}">0</span>
+            </button>
+            <button type="button" class="sp-nav-item" data-tab="routes">
+                <span>Routes and stops</span>
+                <span class="sp-nav-count" id="badge-routes" th:text="${stats.total_routes}">0</span>
+            </button>
+            <button type="button" class="sp-nav-item" data-tab="assignments">
+                <span>Assignments</span>
+                <span class="sp-nav-count" id="badge-assignments" th:text="${stats.total_routes}">0</span>
+            </button>
+            <button type="button" class="sp-nav-item" data-tab="history">
+                <span>Trip history</span>
+            </button>
+        </nav>
 
-                    <div style="display: flex; flex-direction: column; gap: 0.4rem;">
-                        <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; padding: 0 0.5rem 0.25rem 0.5rem;">Live Fleet</div>
-                        <button type="button" class="sidebar-nav-btn active" data-tab="live-map" onclick="switchAdminTab('live-map', this)" style="display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: #059669; color: white; cursor: pointer; text-align: left; font-weight: 600;">
-                            <i class="fa-solid fa-map-location-dot"></i> Live Map Monitor
-                        </button>
+        <div class="sp-sidebar-footer">
+            <a href="/school-pu" class="sp-side-link">School &amp; PU Portal</a>
+            <a href="/logout" class="sp-side-link logout">Logout</a>
+        </div>
+    </aside>
 
-                        <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; padding: 0.75rem 0.5rem 0.25rem 0.5rem;">Fleet &amp; Users</div>
-                        <button type="button" class="sidebar-nav-btn" data-tab="buses" onclick="switchAdminTab('buses', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
-                            <span><i class="fa-solid fa-bus" style="margin-right: 0.65rem;"></i> Buses &amp; Fleet</span>
-                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(buses)}">0</span>
-                        </button>
-                        <button type="button" class="sidebar-nav-btn" data-tab="drivers" onclick="switchAdminTab('drivers', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
-                            <span><i class="fa-solid fa-id-card" style="margin-right: 0.65rem;"></i> Drivers</span>
-                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(drivers)}">0</span>
-                        </button>
-                        <button type="button" class="sidebar-nav-btn" data-tab="students" onclick="switchAdminTab('students', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
-                            <span><i class="fa-solid fa-user-graduate" style="margin-right: 0.65rem;"></i> Students (School &amp; PU)</span>
-                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(students)}">0</span>
-                        </button>
-                        <button type="button" class="sidebar-nav-btn" data-tab="parents" onclick="switchAdminTab('parents', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
-                            <span><i class="fa-solid fa-children" style="margin-right: 0.65rem;"></i> Parents &amp; Child Map</span>
-                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(parents)}">0</span>
-                        </button>
-                        <button type="button" class="sidebar-nav-btn" data-tab="routes" onclick="switchAdminTab('routes', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
-                            <span><i class="fa-solid fa-route" style="margin-right: 0.65rem;"></i> Routes &amp; Stops</span>
-                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(routes)}">0</span>
-                        </button>
-                        <button type="button" class="sidebar-nav-btn" data-tab="history" onclick="switchAdminTab('history', this)" style="display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
-                            <i class="fa-solid fa-clock-rotate-left"></i> Trip Logs &amp; History
-                        </button>
-                    </div>
-                </div>
-
-                <div style="border-top: 1px solid #1e293b; padding-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                    <a href="/school-pu" style="color: #94a3b8; text-decoration: none; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem;">
-                        <i class="fa-solid fa-arrow-left"></i> School &amp; PU Hub
-                    </a>
-                    <a href="/admin/dashboard" style="color: #38bdf8; text-decoration: none; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem;">
-                        <i class="fa-solid fa-building-columns"></i> College Bus Admin
-                    </a>
-                    <a href="/logout" style="color: #f87171; text-decoration: none; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem;">
-                        <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out
-                    </a>
-                </div>
-            </aside>
-
-            <!-- ==================================================== -->
-            <!-- School & PU Admin Main Viewport -->
-            <!-- ==================================================== -->
-            <div class="admin-main-viewport" style="flex: 1; padding: 1.5rem 2rem; overflow-y: auto;">
-
-                <!-- Top Overview KPI Cards -->
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
-                    
-                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                            <div>
-                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">School &amp; PU Buses</span>
-                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0.25rem 0;" th:text="${stats.total_buses}">0</h3>
-                                <span style="font-size: 0.75rem; color: #059669; font-weight: 600;">Active Fleet</span>
-                            </div>
-                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
-                                <i class="fa-solid fa-bus"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                            <div>
-                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">Total Drivers</span>
-                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0.25rem 0;" th:text="${stats.total_drivers}">0</h3>
-                                <span style="font-size: 0.75rem; color: #0284c7; font-weight: 600;">Licensed Drivers</span>
-                            </div>
-                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #f0f9ff; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
-                                <i class="fa-solid fa-id-card"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                            <div>
-                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">School &amp; PU Students</span>
-                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0.25rem 0;" th:text="${stats.total_students}">0</h3>
-                                <span style="font-size: 0.75rem; color: #7c3aed; font-weight: 600;">Registered Commuters</span>
-                            </div>
-                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #f5f3ff; color: #7c3aed; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
-                                <i class="fa-solid fa-user-graduate"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                            <div>
-                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">Total Parents</span>
-                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0.25rem 0;" th:text="${stats.total_parents}">0</h3>
-                                <span style="font-size: 0.75rem; color: #d97706; font-weight: 600;">Linked Accounts</span>
-                            </div>
-                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #fffbeb; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
-                                <i class="fa-solid fa-children"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                            <div>
-                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">Active Trips</span>
-                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #059669; margin: 0.25rem 0;" th:text="${stats.active_trips}">0</h3>
-                                <span style="font-size: 0.75rem; color: #059669; font-weight: 600;">Broadcasting GPS</span>
-                            </div>
-                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
-                                <i class="fa-solid fa-satellite-dish"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-
-                <!-- ==================================================== -->
-                <!-- TAB 1: LIVE BUS MAP MONITOR -->
-                <!-- ==================================================== -->
-                <div id="tab-live-map" class="admin-tab-pane">
-                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-                            <div>
-                                <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0;">
-                                    <i class="fa-solid fa-map-location-dot" style="color: #059669;"></i> Real-Time School &amp; PU Fleet Tracker
-                                </h3>
-                                <p style="margin: 0; color: #64748b; font-size: 0.85rem;">Live GPS telemetry from drivers on OpenStreetMap (Auto-refreshes every 4 seconds)</p>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 0.75rem;">
-                                <span id="mapLiveBadge" style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 0.35rem 0.75rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600;">
-                                    <i class="fa-solid fa-circle" style="font-size: 0.6rem; color: #10b981; animation: pulse 1.5s infinite;"></i> Live Connected
-                                </span>
-                                <button type="button" onclick="refreshFleetLocations()" style="background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.4rem 0.85rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">
-                                    <i class="fa-solid fa-arrows-rotate"></i> Refresh Now
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Leaflet Map Container -->
-                        <div id="adminFleetMap" style="height: 520px; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; z-index: 1;"></div>
-                    </div>
-                </div>
-
-                <!-- ==================================================== -->
-                <!-- TAB 2: MANAGE BUSES -->
-                <!-- ==================================================== -->
-                <div id="tab-buses" class="admin-tab-pane" style="display: none;">
-                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
-                            <div>
-                                <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0;">School &amp; PU Fleet Management</h3>
-                                <p style="margin: 0; color: #64748b; font-size: 0.85rem;">Organize vehicles categorized by School or PU College.</p>
-                            </div>
-                            <button type="button" onclick="document.getElementById('addBusModal').style.display='flex'" style="background: #059669; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
-                                <i class="fa-solid fa-plus"></i> Add New Bus
-                            </button>
-                        </div>
-
-                        <div style="overflow-x: auto;">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
-                                <thead>
-                                    <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left; color: #475569;">
-                                        <th style="padding: 0.75rem;">Bus Number</th>
-                                        <th style="padding: 0.75rem;">Bus Name</th>
-                                        <th style="padding: 0.75rem;">Category</th>
-                                        <th style="padding: 0.75rem;">Capacity</th>
-                                        <th style="padding: 0.75rem;">Trip Status</th>
-                                        <th style="padding: 0.75rem; text-align: right;">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="bus : ${buses}" style="border-bottom: 1px solid #f1f5f9;">
-                                        <td style="padding: 0.75rem; font-weight: 700; color: #0f172a;" th:text="${bus.busNumber}">KA-14-SCH-201</td>
-                                        <td style="padding: 0.75rem;" th:text="${bus.busName}">School Bus 01</td>
-                                        <td style="padding: 0.75rem;">
-                                            <span th:if="${bus.category == 'school'}" style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">
-                                                <i class="fa-solid fa-school"></i> School
-                                            </span>
-                                            <span th:if="${bus.category == 'pu'}" style="background: #eff6ff; color: #1d4ed8; padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">
-                                                <i class="fa-solid fa-graduation-cap"></i> PU College
-                                            </span>
-                                        </td>
-                                        <td style="padding: 0.75rem;" th:text="${bus.capacity} + ' Seats'">40 Seats</td>
-                                        <td style="padding: 0.75rem;">
-                                            <span th:if="${bus.activeTripId != null}" style="background: #dcfce7; color: #15803d; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">ON TRIP</span>
-                                            <span th:if="${bus.activeTripId == null}" style="background: #f1f5f9; color: #64748b; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem;">IDLE</span>
-                                        </td>
-                                        <td style="padding: 0.75rem; text-align: right;">
-                                            <form method="POST" th:action="@{'/school-pu/admin/bus/delete/' + ${bus.id}}" style="display: inline;" onsubmit="return confirm('Remove this bus from fleet?');">
-                                                <button type="submit" style="background: transparent; border: none; color: #ef4444; cursor: pointer;" title="Delete">
-                                                    <i class="fa-solid fa-trash"></i>
-                                                </button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ==================================================== -->
-                <!-- TAB 3: MANAGE DRIVERS -->
-                <!-- ==================================================== -->
-                <div id="tab-drivers" class="admin-tab-pane" style="display: none;">
-                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                            <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0;">Registered Drivers</h3>
-                            <button type="button" onclick="document.getElementById('addDriverModal').style.display='flex'" style="background: #0284c7; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
-                                <i class="fa-solid fa-user-plus"></i> Register Driver
-                            </button>
-                        </div>
-
-                        <div style="overflow-x: auto;">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
-                                <thead>
-                                    <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left; color: #475569;">
-                                        <th style="padding: 0.75rem;">Name</th>
-                                        <th style="padding: 0.75rem;">Phone (+91)</th>
-                                        <th style="padding: 0.75rem;">License No</th>
-                                        <th style="padding: 0.75rem;">Experience</th>
-                                        <th style="padding: 0.75rem;">Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="drv : ${drivers}" style="border-bottom: 1px solid #f1f5f9;">
-                                        <td style="padding: 0.75rem; font-weight: 600;" th:text="${drv.fullName}">Raghavendra</td>
-                                        <td style="padding: 0.75rem;" th:text="${drv.phone != null and !#strings.isEmpty(drv.phone) ? (#strings.startsWith(drv.phone, '+') ? drv.phone : '+91 ' + drv.phone) : '--'}">+91 9845123401</td>
-                                        <td style="padding: 0.75rem;" th:text="${drv.licenseNumber}">DL-KA-14-123</td>
-                                        <td style="padding: 0.75rem;" th:text="${drv.experienceYears} + ' Years'">8 Years</td>
-                                        <td style="padding: 0.75rem;">
-                                            <span style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600;" th:text="${drv.status}">available</span>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ==================================================== -->
-                <!-- TAB 4: MANAGE STUDENTS -->
-                <!-- ==================================================== -->
-                <div id="tab-students" class="admin-tab-pane" style="display: none;">
-                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                            <div>
-                                <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0;">School &amp; PU Students Directory</h3>
-                                <p style="margin: 0; color: #64748b; font-size: 0.85rem;">Categorize students as School or PU College.</p>
-                            </div>
-                            <button type="button" onclick="document.getElementById('addStudentModal').style.display='flex'" style="background: #7c3aed; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
-                                <i class="fa-solid fa-plus"></i> Register Student
-                            </button>
-                        </div>
-
-                        <div style="overflow-x: auto;">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
-                                <thead>
-                                    <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left; color: #475569;">
-                                        <th style="padding: 0.75rem;">Roll Number</th>
-                                        <th style="padding: 0.75rem;">Student Name</th>
-                                        <th style="padding: 0.75rem;">Category</th>
-                                        <th style="padding: 0.75rem;">Class / Grade</th>
-                                        <th style="padding: 0.75rem;">Section</th>
-                                        <th style="padding: 0.75rem;">Phone</th>
-                                        <th style="padding: 0.75rem; text-align: right;">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="st : ${students}" style="border-bottom: 1px solid #f1f5f9;">
-                                        <td style="padding: 0.75rem; font-weight: 700; color: #0f172a;" th:text="${st.rollNumber}">SCH-2026-05A</td>
-                                        <td style="padding: 0.75rem; font-weight: 600;" th:text="${st.fullName}">Aarav Sharma</td>
-                                        <td style="padding: 0.75rem;">
-                                            <span th:if="${st.category == 'school'}" style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">
-                                                🏫 School
-                                            </span>
-                                            <span th:if="${st.category == 'pu'}" style="background: #eff6ff; color: #1d4ed8; padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">
-                                                🎓 PU College
-                                            </span>
-                                        </td>
-                                        <td style="padding: 0.75rem;" th:text="${st.gradeOrClass ?: '-'}">5th Standard</td>
-                                        <td style="padding: 0.75rem;" th:text="${st.section ?: '-'}">A</td>
-                                        <td style="padding: 0.75rem;" th:text="${st.phone}">9845112233</td>
-                                        <td style="padding: 0.75rem; text-align: right;">
-                                            <form method="POST" th:action="@{'/school-pu/admin/student/delete/' + ${st.id}}" style="display: inline;" onsubmit="return confirm('Remove this student?');">
-                                                <button type="submit" style="background: transparent; border: none; color: #ef4444; cursor: pointer;" title="Delete">
-                                                    <i class="fa-solid fa-trash"></i>
-                                                </button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ==================================================== -->
-                <!-- TAB 5: MANAGE PARENTS & CHILD LINKING -->
-                <!-- ==================================================== -->
-                <div id="tab-parents" class="admin-tab-pane" style="display: none;">
-                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 1.5rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                            <div>
-                                <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0;">Parent Accounts &amp; Child Pairing</h3>
-                                <p style="margin: 0; color: #64748b; font-size: 0.85rem;">Connect each parent account to their child and assign dedicated bus, route, and stop timings.</p>
-                            </div>
-                            <div style="display: flex; gap: 0.5rem;">
-                                <button type="button" onclick="document.getElementById('addParentModal').style.display='flex'" style="background: #047857; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
-                                    <i class="fa-solid fa-user-plus"></i> Register Parent
-                                </button>
-                                <button type="button" onclick="document.getElementById('linkChildModal').style.display='flex'" style="background: #0284c7; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
-                                    <i class="fa-solid fa-link"></i> Link Child to Parent
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Parents List with Linked Children Cards -->
-                        <div style="display: flex; flex-direction: column; gap: 1rem;">
-                            <div th:each="p : ${parents}" style="background: #f8fafc; border-radius: 10px; border: 1px solid #cbd5e1; padding: 1.25rem;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                                    <div style="display: flex; align-items: center; gap: 0.75rem;">
-                                        <div style="width: 38px; height: 38px; border-radius: 50%; background: #059669; color: white; display: flex; align-items: center; justify-content: center; font-weight: 700;">
-                                            <span th:text="${#strings.substring(p.fullName, 0, 1)}">P</span>
-                                        </div>
-                                        <div>
-                                            <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #0f172a;" th:text="${p.fullName}">Sunil Sharma</h4>
-                                            <span style="font-size: 0.8rem; color: #64748b;">
-                                                <i class="fa-solid fa-phone"></i> <span th:text="${p.phone}">9845112233</span> &bull; 
-                                                <i class="fa-solid fa-envelope"></i> <span th:text="${p.email}">parent@email.com</span>
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <form method="POST" th:action="@{'/school-pu/admin/parent/delete/' + ${p.id}}" style="display: inline;" onsubmit="return confirm('Delete parent account?');">
-                                            <button type="submit" style="background: transparent; border: none; color: #ef4444; cursor: pointer;" title="Delete Parent">
-                                                <i class="fa-solid fa-trash"></i>
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
-
-                                <!-- Linked Children -->
-                                <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #e2e8f0;">
-                                    <span style="font-size: 0.78rem; font-weight: 700; color: #475569; text-transform: uppercase;">Linked Child / Children:</span>
-                                    <div th:if="${#lists.isEmpty(p.children)}" style="font-size: 0.85rem; color: #94a3b8; margin-top: 0.35rem;">
-                                        No child linked yet. Click 'Link Child to Parent' to connect a student record.
-                                    </div>
-                                    <div th:unless="${#lists.isEmpty(p.children)}" style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem;">
-                                        <div th:each="c : ${p.children}" style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                                            <div>
-                                                <strong style="color: #0f172a;" th:text="${c.studentName}">Aarav Sharma</strong>
-                                                <span th:if="${c.studentCategory == 'school'}" style="background: #ecfdf5; color: #047857; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin-left: 0.5rem;">🏫 School</span>
-                                                <span th:if="${c.studentCategory == 'pu'}" style="background: #eff6ff; color: #1d4ed8; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin-left: 0.5rem;">🎓 PU College</span>
-                                                <span style="font-size: 0.8rem; color: #64748b; margin-left: 0.5rem;" th:text="'(' + ${c.studentRollNumber} + ' - ' + ${c.studentGrade} + ')'">(SCH-05A)</span>
-                                                <div style="font-size: 0.8rem; color: #334155; margin-top: 0.25rem;">
-                                                    <i class="fa-solid fa-bus"></i> Bus: <strong th:text="${c.busNumber}">KA-14-SCH-201</strong> &bull;
-                                                    <i class="fa-solid fa-route"></i> Route: <span th:text="${c.routeName}">School Route 1</span> &bull;
-                                                    <i class="fa-solid fa-clock"></i> Pickup: <span th:text="${c.pickupTime}">07:45 AM</span> &bull;
-                                                    <i class="fa-solid fa-clock"></i> Drop: <span th:text="${c.dropTime}">03:45 PM</span>
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <form method="POST" th:action="@{'/school-pu/admin/parent/unlink-child/' + ${c.id}}" style="display: inline;" onsubmit="return confirm('Unlink this child from parent?');">
-                                                    <button type="submit" style="background: #fee2e2; color: #b91c1c; border: none; padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer;">
-                                                        Unlink Child
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-
-                <!-- ==================================================== -->
-                <!-- TAB 6: MANAGE ROUTES & STOPS -->
-                <!-- ==================================================== -->
-                <div id="tab-routes" class="admin-tab-pane" style="display: none;">
-                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                            <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0;">School &amp; PU Routes &amp; Stops</h3>
-                            <button type="button" onclick="document.getElementById('addRouteModal').style.display='flex'" style="background: #059669; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
-                                <i class="fa-solid fa-plus"></i> Create Route
-                            </button>
-                        </div>
-
-                        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
-                            <div th:each="r : ${routes}" style="background: #f8fafc; border-radius: 10px; border: 1px solid #cbd5e1; padding: 1.25rem;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
-                                    <div>
-                                        <h4 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: #0f172a;" th:text="${r.routeName}">School Route 1</h4>
-                                        <span th:if="${r.category == 'school'}" style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">🏫 School Route</span>
-                                        <span th:if="${r.category == 'pu'}" style="background: #eff6ff; color: #1d4ed8; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">🎓 PU College Route</span>
-                                        <span style="font-size: 0.85rem; color: #64748b; margin-left: 0.5rem;" th:text="${r.totalDistanceKm} + ' km'">12 km</span>
-                                    </div>
-                                    <button type="button" th:onclick="'openAddStopModal(' + ${r.id} + ')'" style="background: #e2e8f0; border: none; padding: 0.35rem 0.75rem; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
-                                        <i class="fa-solid fa-plus"></i> Add Stop
-                                    </button>
-                                </div>
-
-                                <p style="font-size: 0.85rem; color: #475569; margin: 0 0 0.75rem 0;" th:text="${r.description}">Description</p>
-
-                                <!-- Stops along this route -->
-                                <div style="background: white; border-radius: 8px; border: 1px solid #e2e8f0; padding: 0.75rem;">
-                                    <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #64748b;">Ordered Stops:</span>
-                                    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem;">
-                                        <div th:each="st : ${r.stops}" style="background: #f1f5f9; padding: 0.3rem 0.6rem; border-radius: 6px; font-size: 0.8rem; display: flex; align-items: center; gap: 0.4rem;">
-                                            <span style="background: #059669; color: white; border-radius: 50%; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.65rem;" th:text="${st.stopOrder}">1</span>
-                                            <span th:text="${st.stopName}">Stop</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-
-                <!-- ==================================================== -->
-                <!-- TAB 7: TRIP LOGS & HISTORY -->
-                <!-- ==================================================== -->
-                <div id="tab-history" class="admin-tab-pane" style="display: none;">
-                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 1rem 0;">Trip History &amp; Driver Logs</h3>
-                        
-                        <div style="overflow-x: auto;">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
-                                <thead>
-                                    <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left; color: #475569;">
-                                        <th style="padding: 0.75rem;">Trip ID</th>
-                                        <th style="padding: 0.75rem;">Bus</th>
-                                        <th style="padding: 0.75rem;">Driver</th>
-                                        <th style="padding: 0.75rem;">Route</th>
-                                        <th style="padding: 0.75rem;">Start Time</th>
-                                        <th style="padding: 0.75rem;">Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="t : ${trip_history}" style="border-bottom: 1px solid #f1f5f9;">
-                                        <td style="padding: 0.75rem; font-weight: 700;" th:text="'#' + ${t.id}">#1</td>
-                                        <td style="padding: 0.75rem;" th:text="${t.busNumber}">Bus</td>
-                                        <td style="padding: 0.75rem;" th:text="${t.driverName}">Driver</td>
-                                        <td style="padding: 0.75rem;" th:text="${t.routeName}">Route</td>
-                                        <td style="padding: 0.75rem;" th:text="${t.startTime}">Time</td>
-                                        <td style="padding: 0.75rem;">
-                                            <span th:if="${t.status == 'active'}" style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">ACTIVE</span>
-                                            <span th:if="${t.status != 'active'}" style="background: #f1f5f9; color: #64748b; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem;">COMPLETED</span>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
+    <!-- MAIN CONTENT -->
+    <main class="sp-main">
+        <!-- HEADER BAR -->
+        <header class="sp-topbar">
+            <div class="sp-topbar-left">
+                <button id="spMobileMenuBtn" class="sp-menu-btn" type="button" aria-label="Open menu">&#9776;</button>
+                <h2 id="spPageTitle" class="sp-page-title">Live fleet</h2>
             </div>
 
+            <div class="sp-seg-switch" role="group" aria-label="Fleet category filter">
+                <button type="button" class="sp-seg-btn active" data-cat="all" aria-pressed="true">All</button>
+                <button type="button" class="sp-seg-btn" data-cat="school" aria-pressed="false">School</button>
+                <button type="button" class="sp-seg-btn" data-cat="pu" aria-pressed="false">PU</button>
+            </div>
+
+            <div class="sp-topbar-right">
+                <button id="spTopCreateRouteBtn" class="sp-btn sp-btn-primary" type="button">+ Create route</button>
+            </div>
+        </header>
+
+        <!-- FLASH MESSAGES -->
+        <div th:if="${success}" class="sp-flash success" role="status">
+            <span th:text="${success}">Saved.</span>
         </div>
+        <div th:if="${warning}" class="sp-flash warning" role="status">
+            <span th:text="${warning}">Warning.</span>
+        </div>
+        <div th:if="${error}" class="sp-flash error" role="alert">
+            <span th:text="${error}">Error.</span>
+        </div>
+
+        <!-- TAB 1: LIVE FLEET MAP -->
+        <section id="pane-live" class="sp-tab-pane active">
+            <!-- KPI GRID -->
+            <div class="sp-kpi-grid">
+                <div class="sp-kpi-card">
+                    <div class="sp-kpi-label">Buses on trip</div>
+                    <div class="sp-kpi-value" id="kpiBusesOnTrip"
+                         th:text="${stats.active_trips + ' / ' + stats.total_buses}">0 / 0</div>
+                    <div class="sp-kpi-sub" id="kpiBusesSub"
+                         th:text="${stats.idle_buses + ' idle'}">0 idle</div>
+                </div>
+                <div class="sp-kpi-card">
+                    <div class="sp-kpi-label">Students assigned</div>
+                    <div class="sp-kpi-value" id="kpiStudentsAssigned"
+                         th:text="${stats.students_assigned}">0</div>
+                    <div class="sp-kpi-sub" id="kpiStudentsSub"
+                         th:text="${stats.students_without_bus + ' without a bus'}">0 without a bus</div>
+                </div>
+                <div class="sp-kpi-card">
+                    <div class="sp-kpi-label">Parents linked</div>
+                    <div class="sp-kpi-value" id="kpiParentsLinked"
+                         th:text="${stats.parents_linked}">0</div>
+                    <div class="sp-kpi-sub" id="kpiParentsSub"
+                         th:text="${stats.children_unlinked + ' children unlinked'}">0 children unlinked</div>
+                </div>
+                <div class="sp-kpi-card">
+                    <div class="sp-kpi-label">Needs attention</div>
+                    <div class="sp-kpi-value" id="kpiNeedsAttention">0</div>
+                    <div class="sp-kpi-sub" id="kpiAttentionSub">0 delay, 0 GPS lost</div>
+                </div>
+            </div>
+
+            <!-- SPLIT MAP + INSPECTOR -->
+            <div class="sp-live-grid">
+                <div class="sp-card sp-map-wrap">
+                    <div class="sp-map-overlay-pill">
+                        <span class="sp-dot-live"></span>
+                        <span id="liveTelemetryStatus">Live GPS ready</span>
+                    </div>
+                    <div id="schoolPuLiveMap"></div>
+                </div>
+
+                <div class="sp-card sp-inspector">
+                    <div class="sp-inspector-head">
+                        <h3 class="sp-inspector-title" id="selBusTitle">Selected: --</h3>
+                        <button type="button" id="selReplaceBtn" class="sp-btn sp-btn-amber sp-btn-sm" disabled>Replace</button>
+                    </div>
+                    <div class="sp-detail-list">
+                        <div class="sp-detail-row"><span class="sp-detail-k">Driver</span><span class="sp-detail-v" id="selDriver">--</span></div>
+                        <div class="sp-detail-row"><span class="sp-detail-k">Route</span><span class="sp-detail-v" id="selRoute">--</span></div>
+                        <div class="sp-detail-row"><span class="sp-detail-k">Next stop</span><span class="sp-detail-v" id="selNextStop">--</span></div>
+                        <div class="sp-detail-row"><span class="sp-detail-k">ETA</span><span class="sp-detail-v" id="selEta">--</span></div>
+                        <div class="sp-detail-row"><span class="sp-detail-k">Speed</span><span class="sp-detail-v" id="selSpeed">--</span></div>
+                        <div class="sp-detail-row"><span class="sp-detail-k">Students</span><span class="sp-detail-v" id="selStudents">--</span></div>
+                        <div class="sp-detail-row"><span class="sp-detail-k">Updated</span><span class="sp-detail-v" id="selUpdated">--</span></div>
+                    </div>
+
+                    <div class="sp-alerts-title">Alerts</div>
+                    <div id="liveAlertsList" class="sp-alerts-list">
+                        <div class="sp-alert-empty">No active delays or GPS alerts.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TODAY'S TRIPS TABLE -->
+            <div class="sp-card">
+                <div class="sp-card-header">
+                    <h3 class="sp-card-title">Today's trips</h3>
+                    <span class="sp-muted" id="todaysTripsMeta" style="font-size:0.8rem;color:var(--sp-muted);">School &amp; PU scheduled and active trips</span>
+                </div>
+                <div class="sp-table-wrap">
+                    <table class="sp-table" id="todaysTripsTable">
+                        <thead>
+                        <tr>
+                            <th>Bus</th>
+                            <th>Route</th>
+                            <th>Driver</th>
+                            <th>Status</th>
+                        </tr>
+                        </thead>
+                        <tbody id="todaysTripsBody">
+                        <tr th:each="r : ${routes}" th:attr="data-category-item=${r.category}">
+                            <td>
+                                <strong th:text="${r.assignedBusNumber != null ? r.assignedBusNumber : '--'}">--</strong>
+                            </td>
+                            <td th:text="${r.routeName}">Route</td>
+                            <td th:text="${r.assignedDriverName != null ? r.assignedDriverName : '--'}">--</td>
+                            <td>
+                                <span th:if="${r.assignedBusId != null}" class="sp-pill grey">Not started</span>
+                                <span th:if="${r.assignedBusId == null}" class="sp-pill grey">Unassigned</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(routes)}">
+                            <td colspan="4" class="sp-empty-state">No School or PU routes configured yet.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: BUSES -->
+        <section id="pane-buses" class="sp-tab-pane">
+            <div class="sp-card">
+                <div class="sp-card-header">
+                    <h3 class="sp-card-title">School &amp; PU Fleet</h3>
+                    <button type="button" class="sp-btn sp-btn-primary sp-btn-sm" onclick="SPAdmin.openModal('addBusModal')">+ Add bus</button>
+                </div>
+                <div class="sp-table-wrap">
+                    <table class="sp-table">
+                        <thead>
+                        <tr>
+                            <th>Bus Number</th>
+                            <th>Bus Name</th>
+                            <th>Category</th>
+                            <th>Capacity</th>
+                            <th>Route</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="b : ${buses}"
+                            th:attr="data-category-item=${b.category},data-on-trip=${b.activeTripId != null ? 'true' : 'false'}">
+                            <td><strong th:text="${b.busNumber}">KA-14-SCH-201</strong></td>
+                            <td th:text="${b.busName}">Bus Name</td>
+                            <td>
+                                <span class="sp-cat-badge" th:classappend="${b.category}" th:text="${#strings.toUpperCase(b.category)}">SCHOOL</span>
+                            </td>
+                            <td th:text="${b.capacity + ' seats'}">45 seats</td>
+                            <td th:text="${b.assignedRouteName != null ? b.assignedRouteName : '--'}">--</td>
+                            <td>
+                                <span th:if="${b.activeTripId != null}" class="sp-pill blue">On trip</span>
+                                <span th:if="${b.activeTripId == null and (b.status == 'active' or b.status == 'available')}" class="sp-pill green">Available</span>
+                                <span th:if="${b.activeTripId == null and (b.status == 'in_repair' or b.status == 'maintenance')}" class="sp-pill red">In repair</span>
+                                <span th:if="${b.activeTripId == null and (b.status == 'out_of_service' or b.status == 'inactive')}" class="sp-pill grey">Out of service</span>
+                            </td>
+                            <td>
+                                <div class="sp-actions-inline">
+                                    <button type="button" class="sp-btn sp-btn-outline sp-btn-sm"
+                                            th:attr="data-id=${b.id},data-number=${b.busNumber},data-name=${b.busName},data-cap=${b.capacity},data-status=${b.status},data-cat=${b.category}"
+                                            onclick="SPAdmin.openEditBusModal(this)">Edit</button>
+                                    <form th:action="@{'/school-pu/admin/bus/delete/' + ${b.id}}" method="post" onsubmit="return confirm('Delete this bus?')">
+                                        <button type="submit" class="sp-btn sp-btn-danger-soft sp-btn-sm">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(buses)}">
+                            <td colspan="7" class="sp-empty-state">No School or PU buses added yet.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: DRIVERS -->
+        <section id="pane-drivers" class="sp-tab-pane">
+            <div class="sp-card">
+                <div class="sp-card-header">
+                    <h3 class="sp-card-title">School &amp; PU Drivers</h3>
+                    <button type="button" class="sp-btn sp-btn-primary sp-btn-sm" onclick="SPAdmin.openModal('addDriverModal')">+ Add driver</button>
+                </div>
+                <div class="sp-table-wrap">
+                    <table class="sp-table">
+                        <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>Phone</th>
+                            <th>License</th>
+                            <th>Assigned Bus / Route</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="d : ${drivers}" th:attr="data-category-item=${d.category}">
+                            <td>
+                                <strong th:text="${d.fullName}">Driver</strong><br>
+                                <small style="color:var(--sp-muted);" th:text="${'@' + d.username}">@driver</small>
+                            </td>
+                            <td>
+                                <span class="sp-cat-badge" th:classappend="${d.category}" th:text="${#strings.toUpperCase(d.category)}">SCHOOL</span>
+                            </td>
+                            <td th:text="${d.phone != null ? d.phone : '--'}">--</td>
+                            <td th:text="${d.licenseNumber != null ? d.licenseNumber : '--'}">--</td>
+                            <td th:text="${d.assignedBusNumber != null ? (d.assignedBusNumber + ' · ' + (d.assignedRouteName != null ? d.assignedRouteName : '--')) : '--'}">--</td>
+                            <td>
+                                <span th:if="${d.status == 'on_trip'}" class="sp-pill blue">On trip</span>
+                                <span th:if="${d.status == 'available'}" class="sp-pill green">Available</span>
+                                <span th:if="${d.status == 'on_leave'}" class="sp-pill amber">On leave</span>
+                                <span th:if="${d.status == 'inactive'}" class="sp-pill grey">Inactive</span>
+                            </td>
+                            <td>
+                                <div class="sp-actions-inline">
+                                    <button type="button" class="sp-btn sp-btn-outline sp-btn-sm"
+                                            th:attr="data-id=${d.id},data-name=${d.fullName},data-email=${d.email},data-phone=${d.phone},data-license=${d.licenseNumber},data-exp=${d.experienceYears},data-status=${d.status},data-cat=${d.category}"
+                                            onclick="SPAdmin.openEditDriverModal(this)">Edit</button>
+                                    <form th:action="@{'/school-pu/admin/driver/delete/' + ${d.id}}" method="post" onsubmit="return confirm('Delete this driver?')">
+                                        <button type="submit" class="sp-btn sp-btn-danger-soft sp-btn-sm">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(drivers)}">
+                            <td colspan="7" class="sp-empty-state">No School or PU drivers found.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: STUDENTS -->
+        <section id="pane-students" class="sp-tab-pane">
+            <div class="sp-card">
+                <div class="sp-card-header">
+                    <h3 class="sp-card-title">School &amp; PU Students</h3>
+                    <button type="button" class="sp-btn sp-btn-primary sp-btn-sm" onclick="SPAdmin.openModal('addStudentModal')">+ Add student</button>
+                </div>
+                <div class="sp-table-wrap">
+                    <table class="sp-table">
+                        <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Category</th>
+                            <th>Class / Sec</th>
+                            <th>Bus / Route</th>
+                            <th>Pickup / Drop</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="s : ${students}"
+                            th:attr="data-category-item=${s.category},data-has-bus=${(s.assignedBusId != null or s.assignedRouteId != null) ? 'true' : 'false'},data-parent-linked=${s.assignedRouteId != null ? 'true' : 'false'}">
+                            <td>
+                                <strong th:text="${s.fullName}">Student</strong><br>
+                                <small style="color:var(--sp-muted);" th:text="${s.rollNumber}">Roll</small>
+                            </td>
+                            <td><span class="sp-cat-badge" th:classappend="${s.category}" th:text="${#strings.toUpperCase(s.category)}">SCHOOL</span></td>
+                            <td th:text="${(s.gradeOrClass != null ? s.gradeOrClass : '--') + (s.section != null ? ' - ' + s.section : '')}">--</td>
+                            <td>
+                                <span th:text="${s.assignedBusNumber != null ? s.assignedBusNumber : '--'}">--</span>
+                                <span th:if="${s.assignedRouteName != null}" th:text="${' · ' + s.assignedRouteName}" style="color:var(--sp-muted);font-size:0.78rem;"></span>
+                            </td>
+                            <td>
+                                <div th:text="${(s.pickupStopName != null ? s.pickupStopName : '--') + ' (' + (s.pickupTime != null ? s.pickupTime : '--') + ')'}">--</div>
+                                <small style="color:var(--sp-muted);" th:text="${'Drop: ' + (s.dropStopName != null ? s.dropStopName : '--') + ' (' + (s.dropTime != null ? s.dropTime : '--') + ')'}">--</small>
+                            </td>
+                            <td>
+                                <div class="sp-actions-inline">
+                                    <button type="button" class="sp-btn sp-btn-outline sp-btn-sm"
+                                            th:attr="data-id=${s.id},data-name=${s.fullName},data-email=${s.email},data-roll=${s.rollNumber},data-phone=${s.phone},data-cat=${s.category},data-grade=${s.gradeOrClass},data-sec=${s.section},data-route-id=${s.assignedRouteId},data-bus-id=${s.assignedBusId},data-pstop-id=${s.pickupStopId},data-dstop-id=${s.dropStopId},data-ptime=${s.pickupTime},data-dtime=${s.dropTime}"
+                                            onclick="SPAdmin.openEditStudentModal(this)">Edit / Assign</button>
+                                    <form th:action="@{'/school-pu/admin/student/delete/' + ${s.id}}" method="post" onsubmit="return confirm('Delete this student?')">
+                                        <button type="submit" class="sp-btn sp-btn-danger-soft sp-btn-sm">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(students)}">
+                            <td colspan="6" class="sp-empty-state">No School or PU students enrolled yet.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: PARENTS -->
+        <section id="pane-parents" class="sp-tab-pane">
+            <div class="sp-card">
+                <div class="sp-card-header">
+                    <h3 class="sp-card-title">Parents &amp; Guardians</h3>
+                    <div class="sp-actions-inline">
+                        <button type="button" class="sp-btn sp-btn-outline sp-btn-sm" onclick="SPAdmin.openModal('linkChildModal')">Link child</button>
+                        <button type="button" class="sp-btn sp-btn-primary sp-btn-sm" onclick="SPAdmin.openModal('addParentModal')">+ Add parent</button>
+                    </div>
+                </div>
+                <div class="sp-table-wrap">
+                    <table class="sp-table">
+                        <thead>
+                        <tr>
+                            <th>Parent</th>
+                            <th>Phone</th>
+                            <th>Linked Children</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="p : ${parents}"
+                            th:with="cats=${#lists.isEmpty(p.children) ? 'school,pu' : #strings.listJoin(p.children.![studentCategory], ',')}"
+                            th:attr="data-category-item=${cats},data-child-count=${p.children != null ? p.children.size() : 0}">
+                            <td>
+                                <strong th:text="${p.fullName}">Parent</strong><br>
+                                <small style="color:var(--sp-muted);" th:text="${p.email}">email</small>
+                            </td>
+                            <td th:text="${p.phone != null ? p.phone : '--'}">--</td>
+                            <td>
+                                <span th:if="${#lists.isEmpty(p.children)}" style="color:var(--sp-muted);">No children linked</span>
+                                <div th:each="c : ${p.children}" style="margin-bottom:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                    <span class="sp-pill green" th:text="${c.studentName + ' (' + (c.busNumber != null ? c.busNumber : 'No bus') + ')'}">Child</span>
+                                    <button type="button" class="sp-btn sp-btn-outline sp-btn-sm" style="padding:2px 8px;"
+                                            th:attr="data-map-id=${c.id},data-rel=${c.relationship},data-route-id=${c.assignedRouteId},data-bus-id=${c.assignedBusId},data-pstop-id=${c.pickupStopId},data-dstop-id=${c.dropStopId},data-ptime=${c.pickupTime},data-dtime=${c.dropTime},data-student=${c.studentName}"
+                                            onclick="SPAdmin.openEditChildLinkModal(this)">Edit link</button>
+                                    <form th:action="@{'/school-pu/admin/parent/unlink-child/' + ${c.id}}" method="post" style="display:inline;" onsubmit="return confirm('Unlink child?')">
+                                        <button type="submit" class="sp-btn sp-btn-outline sp-btn-sm" style="padding:2px 8px;">Unlink</button>
+                                    </form>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="sp-actions-inline">
+                                    <button type="button" class="sp-btn sp-btn-outline sp-btn-sm"
+                                            th:attr="data-id=${p.id},data-name=${p.fullName},data-email=${p.email},data-phone=${p.phone},data-address=${p.address}"
+                                            onclick="SPAdmin.openEditParentModal(this)">Edit</button>
+                                    <form th:action="@{'/school-pu/admin/parent/delete/' + ${p.id}}" method="post" onsubmit="return confirm('Delete this parent?')">
+                                        <button type="submit" class="sp-btn sp-btn-danger-soft sp-btn-sm">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(parents)}">
+                            <td colspan="4" class="sp-empty-state">No parent accounts added yet.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 6: ROUTES AND STOPS -->
+        <section id="pane-routes" class="sp-tab-pane">
+            <div class="sp-card" style="margin-bottom:14px;">
+                <div class="sp-card-header">
+                    <h3 class="sp-card-title">Routes &amp; Stops</h3>
+                    <div class="sp-actions-inline">
+                        <button type="button" class="sp-btn sp-btn-outline sp-btn-sm" onclick="SPAdmin.openModal('addStopModal')">+ Add stop</button>
+                        <button type="button" class="sp-btn sp-btn-primary sp-btn-sm" onclick="SPAdmin.openModal('addRouteModal')">+ Create route</button>
+                    </div>
+                </div>
+            </div>
+
+            <div th:each="r : ${routes}" class="sp-route-card" th:attr="data-category-item=${r.category}">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+                    <div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong style="font-size:1rem;" th:text="${r.routeName}">Route</strong>
+                            <span class="sp-cat-badge" th:classappend="${r.category}" th:text="${#strings.toUpperCase(r.category)}">SCHOOL</span>
+                        </div>
+                        <div style="color:var(--sp-muted);font-size:0.83rem;margin-top:4px;">
+                            <span th:text="${r.source + ' -> ' + r.destination}">From -> To</span>
+                            <span> · </span>
+                            <span th:text="${'Bus: ' + (r.assignedBusNumber != null ? r.assignedBusNumber : 'Unassigned')}">Bus</span>
+                            <span> · </span>
+                            <span th:text="${'Driver: ' + (r.assignedDriverName != null ? r.assignedDriverName : 'Unassigned')}">Driver</span>
+                        </div>
+                    </div>
+                    <div class="sp-actions-inline">
+                        <button type="button" class="sp-btn sp-btn-outline sp-btn-sm"
+                                th:attr="data-id=${r.id}"
+                                onclick="SPAdmin.openAddStopForRoute(this)">+ Stop</button>
+                        <button type="button" class="sp-btn sp-btn-outline sp-btn-sm"
+                                th:attr="data-id=${r.id},data-name=${r.routeName},data-source=${r.source},data-dest=${r.destination},data-slat=${r.startLat},data-slon=${r.startLon},data-dlat=${r.destLat},data-dlon=${r.destLon},data-dep=${r.departureTime},data-arr=${r.estimatedArrivalTime},data-dist=${r.totalDistanceKm},data-cat=${r.category},data-desc=${r.description}"
+                                onclick="SPAdmin.openEditRouteModal(this)">Edit route</button>
+                        <form th:action="@{'/school-pu/admin/route/delete/' + ${r.id}}" method="post" onsubmit="return confirm('Delete this route and all its stops?')">
+                            <button type="submit" class="sp-btn sp-btn-danger-soft sp-btn-sm">Delete</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="sp-stop-chip-row">
+                    <div th:each="st : ${r.stops}" class="sp-stop-chip">
+                        <span class="sp-stop-order" th:text="${st.stopOrder}">1</span>
+                        <span th:text="${st.stopName}">Stop</span>
+                        <span th:if="${st.scheduledTime != null}" style="color:var(--sp-muted);" th:text="${'(' + st.scheduledTime + ')'}">(08:00 AM)</span>
+                        <button type="button" style="border:none;background:none;color:var(--sp-forest);cursor:pointer;font-weight:700;font-size:0.75rem;"
+                                th:attr="data-id=${st.id},data-name=${st.stopName},data-lat=${st.latitude},data-lon=${st.longitude},data-order=${st.stopOrder},data-sched=${st.scheduledTime}"
+                                onclick="SPAdmin.openEditStopModal(this)">Edit</button>
+                        <form th:action="@{'/school-pu/admin/stop/delete/' + ${st.id}}" method="post" style="display:inline;" onsubmit="return confirm('Delete stop?')">
+                            <button type="submit" style="border:none;background:none;color:var(--sp-danger-ink);cursor:pointer;font-weight:700;">&times;</button>
+                        </form>
+                    </div>
+                    <div th:if="${#lists.isEmpty(r.stops)}" style="color:var(--sp-muted);font-size:0.82rem;">No stops configured on this route.</div>
+                </div>
+            </div>
+
+            <div th:if="${#lists.isEmpty(routes)}" class="sp-card sp-empty-state">No School or PU routes found.</div>
+        </section>
+
+        <!-- TAB 7: ASSIGNMENTS -->
+        <section id="pane-assignments" class="sp-tab-pane">
+            <div class="sp-card" style="margin-bottom:16px;">
+                <div class="sp-card-header">
+                    <h3 class="sp-card-title">Route Fleet &amp; Driver Assignments</h3>
+                    <span style="font-size:0.8rem;color:var(--sp-muted);">Available resources only · double booking blocked</span>
+                </div>
+                <div class="sp-table-wrap">
+                    <table class="sp-table" id="assignmentsMainTable">
+                        <thead>
+                        <tr>
+                            <th>Route</th>
+                            <th>Category</th>
+                            <th>Assigned Bus</th>
+                            <th>Assigned Driver</th>
+                            <th>Students / Cap</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="r : ${routes}"
+                            th:with="stuCount=${assignedStudentCounts[r.id] != null ? assignedStudentCounts[r.id] : 0},tempRow=${activeTemporaries[r.id]}"
+                            th:attr="data-category-item=${r.category},data-route-id=${r.id},data-route-name=${r.routeName},data-stu-count=${stuCount},data-bus-id=${r.assignedBusId},data-bus-num=${r.assignedBusNumber},data-bus-status=${r.assignedBusStatus},data-driver-id=${r.assignedDriverId},data-driver-name=${r.assignedDriverName},data-driver-status=${r.assignedDriverStatus}">
+                            <td><strong th:text="${r.routeName}">Route</strong></td>
+                            <td><span class="sp-cat-badge" th:classappend="${r.category}" th:text="${#strings.toUpperCase(r.category)}">SCHOOL</span></td>
+                            <td>
+                                <strong th:text="${r.assignedBusNumber != null ? r.assignedBusNumber : '--'}">--</strong>
+                                <div th:if="${r.assignedBusId != null}" style="margin-top:3px;">
+                                    <span th:if="${r.assignedBusStatus == 'active' or r.assignedBusStatus == 'available'}" class="sp-pill green">Available</span>
+                                    <span th:if="${r.assignedBusStatus == 'in_repair' or r.assignedBusStatus == 'maintenance'}" class="sp-pill red">In repair</span>
+                                    <span th:if="${r.assignedBusStatus == 'out_of_service' or r.assignedBusStatus == 'inactive'}" class="sp-pill grey">Out of service</span>
+                                </div>
+                            </td>
+                            <td>
+                                <strong th:text="${r.assignedDriverName != null ? r.assignedDriverName : '--'}">--</strong>
+                                <div th:if="${r.assignedDriverPhone != null}" style="font-size:0.75rem;color:var(--sp-muted);" th:text="${r.assignedDriverPhone}"></div>
+                                <div th:if="${r.assignedDriverId != null}" style="margin-top:3px;">
+                                    <span th:if="${r.assignedDriverStatus == 'available'}" class="sp-pill green">Available</span>
+                                    <span th:if="${r.assignedDriverStatus == 'on_trip'}" class="sp-pill blue">On trip</span>
+                                    <span th:if="${r.assignedDriverStatus == 'on_leave'}" class="sp-pill amber">On leave</span>
+                                    <span th:if="${r.assignedDriverStatus == 'inactive'}" class="sp-pill grey">Inactive</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span th:text="${stuCount + ' / ' + (r.assignedBusCapacity != null ? r.assignedBusCapacity : '--')}"
+                                      th:style="${(r.assignedBusCapacity != null and stuCount > r.assignedBusCapacity) ? 'color:var(--sp-warn-ink);font-weight:800;' : 'font-weight:700;'}">0 / --</span>
+                            </td>
+                            <td>
+                                <div th:if="${tempRow != null}">
+                                    <span class="sp-pill amber" th:text="${'Temporary until ' + tempRow['effective_to']}">Temporary</span>
+                                    <div style="font-size:0.73rem;color:var(--sp-muted);margin-top:3px;"
+                                         th:text="${'Orig: ' + (tempRow['original_bus_number'] != null ? tempRow['original_bus_number'] : '--') + ' / ' + (tempRow['original_driver_name'] != null ? tempRow['original_driver_name'] : '--')}">Orig</div>
+                                </div>
+                                <span th:if="${tempRow == null and r.assignedBusId != null and r.assignedDriverId != null}" class="sp-pill green">Assigned</span>
+                                <span th:if="${tempRow == null and (r.assignedBusId == null or r.assignedDriverId == null)}" class="sp-pill grey">Needs assignment</span>
+                            </td>
+                            <td>
+                                <div class="sp-actions-inline">
+                                    <button type="button" class="sp-btn sp-btn-outline sp-btn-sm"
+                                            th:onclick="'SPAdmin.openRouteAssignmentModal(' + ${r.id} + ', \'ASSIGN\')'">Assign</button>
+                                    <button type="button" class="sp-btn sp-btn-amber sp-btn-sm"
+                                            th:onclick="'SPAdmin.openRouteAssignmentModal(' + ${r.id} + ', \'REPLACE_BUS\')'">Replace bus</button>
+                                    <button type="button" class="sp-btn sp-btn-outline sp-btn-sm"
+                                            th:onclick="'SPAdmin.openRouteAssignmentModal(' + ${r.id} + ', \'REPLACE_DRIVER\')'">Replace driver</button>
+                                    <form th:if="${tempRow != null}" th:action="@{'/school-pu/admin/assignment/revert/' + ${r.id}}" method="post" onsubmit="return confirm('End temporary replacement and restore original assignment now?')">
+                                        <button type="submit" class="sp-btn sp-btn-primary sp-btn-sm">End temp</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ASSIGNMENT & REPLACEMENT AUDIT HISTORY -->
+            <div class="sp-card">
+                <div class="sp-card-header">
+                    <h3 class="sp-card-title">Assignment &amp; Replacement History</h3>
+                    <span style="font-size:0.8rem;color:var(--sp-muted);">Audit trail of who changed what and when</span>
+                </div>
+                <div class="sp-table-wrap">
+                    <table class="sp-table">
+                        <thead>
+                        <tr>
+                            <th>When</th>
+                            <th>Who</th>
+                            <th>Action</th>
+                            <th>Route</th>
+                            <th>Change</th>
+                            <th>Type &amp; Dates</th>
+                            <th>Reason &amp; Notes</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="h : ${assignmentHistory}" th:attr="data-category-item=${h['route_category']}">
+                            <td style="white-space:nowrap;" th:text="${h['created_at'] != null ? #strings.substring(h['created_at'].toString(), 0, 16) : '--'}">--</td>
+                            <td th:text="${h['changed_by_name'] != null ? h['changed_by_name'] : 'Admin'}">Admin</td>
+                            <td>
+                                <span class="sp-pill"
+                                      th:classappend="${h['action_type'] == 'BREAKDOWN_REPLACE' ? 'red' : (h['action_type'] == 'TEMP_END' ? 'grey' : 'blue')}"
+                                      th:text="${h['action_type']}">ASSIGN</span>
+                            </td>
+                            <td th:text="${h['route_name']}">Route</td>
+                            <td>
+                                <div th:if="${h['previous_bus_number'] != null or h['new_bus_number'] != null}">
+                                    Bus: <span th:text="${h['previous_bus_number'] != null ? h['previous_bus_number'] : 'None'}">--</span> &rarr; <strong th:text="${h['new_bus_number'] != null ? h['new_bus_number'] : 'None'}">--</strong>
+                                </div>
+                                <div th:if="${h['previous_driver_name'] != null or h['new_driver_name'] != null}">
+                                    Driver: <span th:text="${h['previous_driver_name'] != null ? h['previous_driver_name'] : 'None'}">--</span> &rarr; <strong th:text="${h['new_driver_name'] != null ? h['new_driver_name'] : 'None'}">--</strong>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="sp-pill" th:classappend="${h['assignment_mode'] == 'temporary' ? 'amber' : 'grey'}" th:text="${h['assignment_mode']}">permanent</span>
+                                <div th:if="${h['effective_from'] != null and h['effective_to'] != null}" style="font-size:0.75rem;color:var(--sp-muted);margin-top:2px;"
+                                     th:text="${h['effective_from'] + ' to ' + h['effective_to']}"></div>
+                            </td>
+                            <td>
+                                <strong th:text="${h['reason'] != null ? h['reason'] : '--'}">--</strong>
+                                <div th:if="${h['notes'] != null}" style="font-size:0.76rem;color:var(--sp-muted);" th:text="${h['notes']}"></div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(assignmentHistory)}">
+                            <td colspan="7" class="sp-empty-state">No assignments or replacements logged yet.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 8: TRIP HISTORY -->
+        <section id="pane-history" class="sp-tab-pane">
+            <div class="sp-card">
+                <div class="sp-card-header">
+                    <h3 class="sp-card-title">School &amp; PU Trip History</h3>
+                </div>
+                <div class="sp-table-wrap">
+                    <table class="sp-table">
+                        <thead>
+                        <tr>
+                            <th>Trip</th>
+                            <th>Bus</th>
+                            <th>Route</th>
+                            <th>Driver</th>
+                            <th>Started</th>
+                            <th>Ended</th>
+                            <th>Status</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="t : ${trip_history}">
+                            <td th:text="${'#' + t.id}">#1</td>
+                            <td><strong th:text="${t.busNumber}">Bus</strong></td>
+                            <td th:text="${t.routeName}">Route</td>
+                            <td th:text="${t.driverName}">Driver</td>
+                            <td th:text="${t.startTime != null ? #temporals.format(t.startTime, 'dd MMM HH:mm') : '--'}">--</td>
+                            <td th:text="${t.endTime != null ? #temporals.format(t.endTime, 'dd MMM HH:mm') : '--'}">--</td>
+                            <td>
+                                <span th:if="${t.status == 'active'}" class="sp-pill green">Active</span>
+                                <span th:if="${t.status != 'active'}" class="sp-pill grey" th:text="${#strings.capitalize(t.status)}">Completed</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(trip_history)}">
+                            <td colspan="7" class="sp-empty-state">No School or PU trip history recorded yet.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     </main>
+</div>
 
-    <!-- ==================================================== -->
-    <!-- MODALS FOR ADDING RECORDS -->
-    <!-- ==================================================== -->
-
-    <!-- 1. Add Bus Modal -->
-    <div id="addBusModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-        <div style="background: white; border-radius: 16px; max-width: 480px; width: 100%; padding: 1.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Add School / PU Bus</h3>
-                <button type="button" onclick="document.getElementById('addBusModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
-            </div>
-            <form method="POST" action="/school-pu/admin/bus/add">
-                <div style="margin-bottom: 1rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Bus Number</label>
-                    <input type="text" name="bus_number" required placeholder="e.g. KA-14-SCH-202" style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 1rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Bus Name / Description</label>
-                    <input type="text" name="bus_name" required placeholder="e.g. PES School Express 02" style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 1rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Category</label>
-                    <select name="category" required style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                        <option value="school">School Bus</option>
-                        <option value="pu">PU College Bus</option>
-                    </select>
-                </div>
-                <div style="margin-bottom: 1.5rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Seating Capacity</label>
-                    <input type="number" name="capacity" value="40" style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-                    <button type="button" onclick="document.getElementById('addBusModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
-                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #059669; color: white; font-weight: 600; cursor: pointer;">Save Bus</button>
-                </div>
-            </form>
+<!-- PHASE 3 FULL MANAGEMENT MODALS -->
+<div id="addBusModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Add School / PU Bus</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="addBusModal">&times;</button>
         </div>
-    </div>
-
-    <!-- 2. Add Driver Modal -->
-    <div id="addDriverModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-        <div style="background: white; border-radius: 16px; max-width: 480px; width: 100%; padding: 1.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Register Driver</h3>
-                <button type="button" onclick="document.getElementById('addDriverModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
-            </div>
-            <form method="POST" action="/school-pu/admin/driver/add">
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Full Name</label>
-                    <input type="text" name="full_name" required placeholder="e.g. Ramesh Patil" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Mobile Number (+91)</label>
-                    <div style="display: flex; align-items: center;">
-                        <span style="background: #f1f5f9; border: 1px solid #cbd5e1; border-right: 0; padding: 0.55rem 0.65rem; border-radius: 8px 0 0 8px; font-weight: 700; color: #334155;">+91</span>
-                        <input type="text" name="phone" required placeholder="9845100000" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 0 8px 8px 0;">
-                    </div>
-                </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Email</label>
-                    <input type="email" name="email" required placeholder="driver@email.com" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Driving License Number</label>
-                    <input type="text" name="license_number" required placeholder="DL-KA-14-..." style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 1.25rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Experience (Years)</label>
-                    <input type="number" name="experience_years" value="5" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-                    <button type="button" onclick="document.getElementById('addDriverModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
-                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #0284c7; color: white; font-weight: 600; cursor: pointer;">Register Driver</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- 3. Add Student Modal -->
-    <div id="addStudentModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-        <div style="background: white; border-radius: 16px; max-width: 500px; width: 100%; padding: 1.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Register School / PU Student</h3>
-                <button type="button" onclick="document.getElementById('addStudentModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
-            </div>
-            <form method="POST" action="/school-pu/admin/student/add">
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Category</label>
-                    <select name="category" required style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+        <form th:action="@{/school-pu/admin/bus/add}" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field"><label>Bus Number *</label><input class="sp-input" type="text" name="bus_number" required placeholder="KA-14-SCH-202"></div>
+                <div class="sp-field"><label>Bus Name *</label><input class="sp-input" type="text" name="bus_name" required placeholder="Vidya Mandir Bus 02"></div>
+                <div class="sp-field">
+                    <label>Category *</label>
+                    <select class="sp-select" name="category" required>
                         <option value="school">School</option>
                         <option value="pu">PU College</option>
                     </select>
                 </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Full Name</label>
-                    <input type="text" name="full_name" required placeholder="e.g. Varun Kumar" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Class / Grade</label>
-                        <input type="text" name="grade_or_class" placeholder="e.g. 7th Std / 1st PUC" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Section</label>
-                        <input type="text" name="section" placeholder="e.g. A" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Roll Number</label>
-                        <input type="text" name="roll_number" required placeholder="SCH-2026-..." style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Username</label>
-                        <input type="text" name="username" required placeholder="student_varun" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem;">
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Email</label>
-                        <input type="email" name="email" required placeholder="student@email.com" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Emergency Phone</label>
-                        <input type="text" name="phone" placeholder="Parent contact" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                </div>
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-                    <button type="button" onclick="document.getElementById('addStudentModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
-                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #7c3aed; color: white; font-weight: 600; cursor: pointer;">Save Student</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- 4. Add Parent Modal -->
-    <div id="addParentModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-        <div style="background: white; border-radius: 16px; max-width: 480px; width: 100%; padding: 1.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Register Parent Account</h3>
-                <button type="button" onclick="document.getElementById('addParentModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
-            </div>
-            <form method="POST" action="/school-pu/admin/parent/add">
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Full Name</label>
-                    <input type="text" name="full_name" required placeholder="e.g. Sunil Sharma" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Phone Number</label>
-                    <input type="text" name="phone" required placeholder="9845112233" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Username</label>
-                    <input type="text" name="username" required placeholder="parent_sunil" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Email</label>
-                    <input type="email" name="email" required placeholder="parent@gmail.com" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 1.25rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Residential Address</label>
-                    <input type="text" name="address" placeholder="Gopala Extension, Shivamogga" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-                    <button type="button" onclick="document.getElementById('addParentModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
-                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #047857; color: white; font-weight: 600; cursor: pointer;">Save Parent</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- 5. Link Child to Parent Modal -->
-    <div id="linkChildModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-        <div style="background: white; border-radius: 16px; max-width: 520px; width: 100%; padding: 1.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Connect Parent Account to Child</h3>
-                <button type="button" onclick="document.getElementById('linkChildModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
-            </div>
-            <form method="POST" action="/school-pu/admin/parent/link-child">
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Select Parent</label>
-                    <select name="parent_id" required style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                        <option th:each="p : ${parents}" th:value="${p.id}" th:text="${p.fullName} + ' (' + ${p.phone} + ')'">Parent</option>
+                <div class="sp-field"><label>Capacity</label><input class="sp-input" type="number" name="capacity" value="40" min="5" max="100" required></div>
+                <div class="sp-field sp-form-full">
+                    <label>Status</label>
+                    <select class="sp-select" name="status">
+                        <option value="active">Available</option>
+                        <option value="in_repair">In repair</option>
+                        <option value="out_of_service">Out of service</option>
                     </select>
                 </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Select Student (Child)</label>
-                    <select name="student_id" required style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                        <option th:each="st : ${students}" th:value="${st.id}" th:text="${st.fullName} + ' [' + ${#strings.toUpperCase(st.category)} + ' - ' + ${st.rollNumber} + ']'">Student</option>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="addBusModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Save bus</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="editBusModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Edit Bus</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="editBusModal">&times;</button>
+        </div>
+        <form id="editBusForm" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field"><label>Bus Number *</label><input class="sp-input" id="ebNumber" type="text" name="bus_number" required></div>
+                <div class="sp-field"><label>Bus Name *</label><input class="sp-input" id="ebName" type="text" name="bus_name" required></div>
+                <div class="sp-field">
+                    <label>Category *</label>
+                    <select class="sp-select" id="ebCat" name="category" required>
+                        <option value="school">School</option>
+                        <option value="pu">PU College</option>
                     </select>
                 </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Relationship</label>
-                    <select name="relationship" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                <div class="sp-field"><label>Capacity</label><input class="sp-input" id="ebCap" type="number" name="capacity" min="5" max="100" required></div>
+                <div class="sp-field sp-form-full">
+                    <label>Availability Status</label>
+                    <select class="sp-select" id="ebStatus" name="status">
+                        <option value="active">Available</option>
+                        <option value="in_repair">In repair</option>
+                        <option value="out_of_service">Out of service</option>
+                    </select>
+                </div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="editBusModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Update bus</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="addDriverModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Add School / PU Driver</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="addDriverModal">&times;</button>
+        </div>
+        <form th:action="@{/school-pu/admin/driver/add}" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field"><label>Full Name *</label><input class="sp-input" type="text" name="full_name" required></div>
+                <div class="sp-field"><label>Username</label><input class="sp-input" type="text" name="username" placeholder="Optional auto-gen"></div>
+                <div class="sp-field"><label>Email *</label><input class="sp-input" type="email" name="email" required></div>
+                <div class="sp-field"><label>Password *</label><input class="sp-input" type="password" name="password" value="driver123" required></div>
+                <div class="sp-field"><label>Phone *</label><input class="sp-input" type="text" name="phone" required></div>
+                <div class="sp-field"><label>License Number *</label><input class="sp-input" type="text" name="license_number" required></div>
+                <div class="sp-field">
+                    <label>Category *</label>
+                    <select class="sp-select" name="category">
+                        <option value="school">School</option>
+                        <option value="pu">PU College</option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Status</label>
+                    <select class="sp-select" name="status">
+                        <option value="available">Available</option>
+                        <option value="on_leave">On leave</option>
+                    </select>
+                </div>
+                <div class="sp-field"><label>Experience (years)</label><input class="sp-input" type="number" name="experience_years" value="3" min="0" max="60"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="addDriverModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Save driver</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="editDriverModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Edit Driver</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="editDriverModal">&times;</button>
+        </div>
+        <form id="editDriverForm" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field"><label>Full Name *</label><input class="sp-input" id="edName" type="text" name="full_name" required></div>
+                <div class="sp-field"><label>Email *</label><input class="sp-input" id="edEmail" type="email" name="email" required></div>
+                <div class="sp-field"><label>Phone *</label><input class="sp-input" id="edPhone" type="text" name="phone" required></div>
+                <div class="sp-field"><label>License Number *</label><input class="sp-input" id="edLicense" type="text" name="license_number" required></div>
+                <div class="sp-field">
+                    <label>Category *</label>
+                    <select class="sp-select" id="edCat" name="category">
+                        <option value="school">School</option>
+                        <option value="pu">PU College</option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Status</label>
+                    <select class="sp-select" id="edStatus" name="status">
+                        <option value="available">Available</option>
+                        <option value="on_leave">On leave</option>
+                        <option value="on_trip">On trip</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                </div>
+                <div class="sp-field"><label>Experience (years)</label><input class="sp-input" id="edExp" type="number" name="experience_years" min="0" max="60"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="editDriverModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Update driver</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="addStudentModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Add Student</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="addStudentModal">&times;</button>
+        </div>
+        <form th:action="@{/school-pu/admin/student/add}" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field"><label>Full Name *</label><input class="sp-input" type="text" name="full_name" required></div>
+                <div class="sp-field"><label>Username *</label><input class="sp-input" type="text" name="username" required></div>
+                <div class="sp-field"><label>Email *</label><input class="sp-input" type="email" name="email" required></div>
+                <div class="sp-field"><label>Password *</label><input class="sp-input" type="password" name="password" value="student123" required></div>
+                <div class="sp-field"><label>Roll Number *</label><input class="sp-input" type="text" name="roll_number" required></div>
+                <div class="sp-field"><label>Phone</label><input class="sp-input" type="text" name="phone"></div>
+                <div class="sp-field">
+                    <label>Category *</label>
+                    <select class="sp-select" name="category" required>
+                        <option value="school">School</option>
+                        <option value="pu">PU College</option>
+                    </select>
+                </div>
+                <div class="sp-field"><label>Grade / Class</label><input class="sp-input" type="text" name="grade_or_class" placeholder="8th / I PU"></div>
+                <div class="sp-field"><label>Section</label><input class="sp-input" type="text" name="section" placeholder="A"></div>
+                <div class="sp-field">
+                    <label>Assign Route</label>
+                    <select class="sp-select sp-route-stop-source" name="assigned_route_id" data-stop-targets="addStuPickup,addStuDrop">
+                        <option value="">-- Optional --</option>
+                        <option th:each="r : ${routes}" th:value="${r.id}" th:text="${r.routeName}"></option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Pickup Stop</label>
+                    <select class="sp-select" id="addStuPickup" name="pickup_stop_id">
+                        <option value="">-- Optional --</option>
+                        <th:block th:each="r : ${routes}">
+                            <option th:each="st : ${r.stops}" th:value="${st.id}" th:attr="data-route-id=${r.id}" th:text="${st.stopName + ' (' + r.routeName + ')'}"></option>
+                        </th:block>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Drop Stop</label>
+                    <select class="sp-select" id="addStuDrop" name="drop_stop_id">
+                        <option value="">-- Optional --</option>
+                        <th:block th:each="r : ${routes}">
+                            <option th:each="st : ${r.stops}" th:value="${st.id}" th:attr="data-route-id=${r.id}" th:text="${st.stopName + ' (' + r.routeName + ')'}"></option>
+                        </th:block>
+                    </select>
+                </div>
+                <div class="sp-field"><label>Pickup Time</label><input class="sp-input" type="text" name="pickup_time" placeholder="07:45 AM"></div>
+                <div class="sp-field"><label>Drop Time</label><input class="sp-input" type="text" name="drop_time" placeholder="04:15 PM"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="addStudentModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Save student</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="editStudentModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Edit &amp; Assign Student</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="editStudentModal">&times;</button>
+        </div>
+        <form id="editStudentForm" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field"><label>Full Name *</label><input class="sp-input" id="esName" type="text" name="full_name" required></div>
+                <div class="sp-field"><label>Email *</label><input class="sp-input" id="esEmail" type="email" name="email" required></div>
+                <div class="sp-field"><label>Roll Number *</label><input class="sp-input" id="esRoll" type="text" name="roll_number" required></div>
+                <div class="sp-field"><label>Phone</label><input class="sp-input" id="esPhone" type="text" name="phone"></div>
+                <div class="sp-field">
+                    <label>Category *</label>
+                    <select class="sp-select" id="esCat" name="category" required>
+                        <option value="school">School</option>
+                        <option value="pu">PU College</option>
+                    </select>
+                </div>
+                <div class="sp-field"><label>Grade / Class</label><input class="sp-input" id="esGrade" type="text" name="grade_or_class"></div>
+                <div class="sp-field"><label>Section</label><input class="sp-input" id="esSec" type="text" name="section"></div>
+                <div class="sp-field">
+                    <label>Route</label>
+                    <select class="sp-select sp-route-stop-source" id="esRouteId" name="assigned_route_id" data-stop-targets="esPickupId,esDropId">
+                        <option value="">-- Unassigned --</option>
+                        <option th:each="r : ${routes}" th:value="${r.id}" th:text="${r.routeName}"></option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Bus Override (auto-linked to route if blank)</label>
+                    <select class="sp-select" id="esBusId" name="assigned_bus_id">
+                        <option value="">-- Auto from route --</option>
+                        <option th:each="b : ${buses}" th:value="${b.id}" th:text="${b.busNumber + ' (' + #strings.toUpperCase(b.category) + ')'}"></option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Pickup Stop</label>
+                    <select class="sp-select" id="esPickupId" name="pickup_stop_id">
+                        <option value="">-- Select --</option>
+                        <th:block th:each="r : ${routes}">
+                            <option th:each="st : ${r.stops}" th:value="${st.id}" th:attr="data-route-id=${r.id}" th:text="${st.stopName + ' (' + r.routeName + ')'}"></option>
+                        </th:block>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Drop Stop</label>
+                    <select class="sp-select" id="esDropId" name="drop_stop_id">
+                        <option value="">-- Select --</option>
+                        <th:block th:each="r : ${routes}">
+                            <option th:each="st : ${r.stops}" th:value="${st.id}" th:attr="data-route-id=${r.id}" th:text="${st.stopName + ' (' + r.routeName + ')'}"></option>
+                        </th:block>
+                    </select>
+                </div>
+                <div class="sp-field"><label>Pickup Time</label><input class="sp-input" id="esPTime" type="text" name="pickup_time" placeholder="07:45 AM"></div>
+                <div class="sp-field"><label>Drop Time</label><input class="sp-input" id="esDTime" type="text" name="drop_time" placeholder="04:15 PM"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="editStudentModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Save student</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="addParentModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Add Parent</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="addParentModal">&times;</button>
+        </div>
+        <form th:action="@{/school-pu/admin/parent/add}" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field"><label>Full Name *</label><input class="sp-input" type="text" name="full_name" required></div>
+                <div class="sp-field"><label>Username *</label><input class="sp-input" type="text" name="username" required></div>
+                <div class="sp-field"><label>Email *</label><input class="sp-input" type="email" name="email" required></div>
+                <div class="sp-field"><label>Password *</label><input class="sp-input" type="password" name="password" value="parent123" required></div>
+                <div class="sp-field"><label>Phone *</label><input class="sp-input" type="text" name="phone" required></div>
+                <div class="sp-field"><label>Address</label><input class="sp-input" type="text" name="address"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="addParentModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Save parent</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="editParentModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Edit Parent</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="editParentModal">&times;</button>
+        </div>
+        <form id="editParentForm" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field"><label>Full Name *</label><input class="sp-input" id="epName" type="text" name="full_name" required></div>
+                <div class="sp-field"><label>Email *</label><input class="sp-input" id="epEmail" type="email" name="email" required></div>
+                <div class="sp-field"><label>Phone *</label><input class="sp-input" id="epPhone" type="text" name="phone" required></div>
+                <div class="sp-field"><label>Address</label><input class="sp-input" id="epAddress" type="text" name="address"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="editParentModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Update parent</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="linkChildModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Link Parent to Child</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="linkChildModal">&times;</button>
+        </div>
+        <form th:action="@{/school-pu/admin/parent/link-child}" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field">
+                    <label>Parent *</label>
+                    <select class="sp-select" name="parent_id" required>
+                        <option value="">-- Choose Parent --</option>
+                        <option th:each="p : ${parents}" th:value="${p.id}" th:text="${p.fullName}"></option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Student *</label>
+                    <select class="sp-select" name="student_id" required>
+                        <option value="">-- Choose Student --</option>
+                        <option th:each="s : ${students}" th:value="${s.id}" th:text="${s.fullName + ' (' + s.rollNumber + ')'}"></option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Relationship</label>
+                    <select class="sp-select" name="relationship">
+                        <option value="Parent">Parent</option>
                         <option value="Father">Father</option>
                         <option value="Mother">Mother</option>
                         <option value="Guardian">Guardian</option>
                     </select>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Assign Bus</label>
-                        <select name="assigned_bus_id" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                            <option value="">None</option>
-                            <option th:each="b : ${buses}" th:value="${b.id}" th:text="${b.busNumber} + ' (' + ${#strings.toUpperCase(b.category)} + ')'">Bus</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Assign Route</label>
-                        <select name="assigned_route_id" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                            <option value="">None</option>
-                            <option th:each="r : ${routes}" th:value="${r.id}" th:text="${r.routeName}">Route</option>
-                        </select>
-                    </div>
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem;">
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Scheduled Pickup Time</label>
-                        <input type="text" name="pickup_time" value="07:45 AM" placeholder="07:45 AM" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Scheduled Drop Time</label>
-                        <input type="text" name="drop_time" value="04:15 PM" placeholder="04:15 PM" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                </div>
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-                    <button type="button" onclick="document.getElementById('linkChildModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
-                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #0284c7; color: white; font-weight: 600; cursor: pointer;">Link Child</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- 6. Create Route Modal -->
-    <div id="addRouteModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-        <div style="background: white; border-radius: 16px; max-width: 480px; width: 100%; padding: 1.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Create Route</h3>
-                <button type="button" onclick="document.getElementById('addRouteModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
-            </div>
-            <form method="POST" action="/school-pu/admin/route/add">
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Route Name</label>
-                    <input type="text" name="route_name" required placeholder="e.g. School Route 2: Alkola to PES Campus" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Category</label>
-                    <select name="category" required style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                        <option value="school">School Route</option>
-                        <option value="pu">PU College Route</option>
+                <div class="sp-field">
+                    <label>Route</label>
+                    <select class="sp-select sp-route-stop-source" name="assigned_route_id" data-stop-targets="lcPickupId,lcDropId">
+                        <option value="">-- Use student's route --</option>
+                        <option th:each="r : ${routes}" th:value="${r.id}" th:text="${r.routeName}"></option>
                     </select>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Source / Starting Point</label>
-                        <input type="text" name="source" required placeholder="Alkola" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Destination</label>
-                        <input type="text" name="destination" required placeholder="PES Campus" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
+                <div class="sp-field">
+                    <label>Pickup Stop</label>
+                    <select class="sp-select" id="lcPickupId" name="pickup_stop_id">
+                        <option value="">-- Select --</option>
+                        <th:block th:each="r : ${routes}">
+                            <option th:each="st : ${r.stops}" th:value="${st.id}" th:attr="data-route-id=${r.id}" th:text="${st.stopName + ' (' + r.routeName + ')'}"></option>
+                        </th:block>
+                    </select>
                 </div>
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Distance (km)</label>
-                    <input type="number" step="0.1" name="total_distance_km" value="12.0" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                <div class="sp-field">
+                    <label>Drop Stop</label>
+                    <select class="sp-select" id="lcDropId" name="drop_stop_id">
+                        <option value="">-- Select --</option>
+                        <th:block th:each="r : ${routes}">
+                            <option th:each="st : ${r.stops}" th:value="${st.id}" th:attr="data-route-id=${r.id}" th:text="${st.stopName + ' (' + r.routeName + ')'}"></option>
+                        </th:block>
+                    </select>
                 </div>
-                <div style="margin-bottom: 1.25rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Description</label>
-                    <textarea name="description" rows="2" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;"></textarea>
-                </div>
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-                    <button type="button" onclick="document.getElementById('addRouteModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
-                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #059669; color: white; font-weight: 600; cursor: pointer;">Save Route</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- 7. Add Stop Modal -->
-    <div id="addStopModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-        <div style="background: white; border-radius: 16px; max-width: 450px; width: 100%; padding: 1.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Add Stop to Route</h3>
-                <button type="button" onclick="document.getElementById('addStopModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
+                <div class="sp-field"><label>Pickup Time</label><input class="sp-input" type="text" name="pickup_time" value="07:45 AM"></div>
+                <div class="sp-field"><label>Drop Time</label><input class="sp-input" type="text" name="drop_time" value="04:15 PM"></div>
             </div>
-            <form method="POST" action="/school-pu/admin/stop/add">
-                <input type="hidden" id="stopRouteIdInput" name="route_id">
-                <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Stop Name</label>
-                    <input type="text" name="stop_name" required placeholder="e.g. Navule Circle" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem;">
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Latitude</label>
-                        <input type="number" step="0.00000001" name="latitude" required placeholder="13.95..." style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                    <div>
-                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Longitude</label>
-                        <input type="number" step="0.00000001" name="longitude" required placeholder="75.54..." style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
-                    </div>
-                </div>
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-                    <button type="button" onclick="document.getElementById('addStopModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
-                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #059669; color: white; font-weight: 600; cursor: pointer;">Add Stop</button>
-                </div>
-            </form>
-        </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="linkChildModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Link child</button>
+            </div>
+        </form>
     </div>
+</div>
 
-    <!-- Leaflet JS -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-    <script src="/js/location_label.js?v=60"></script>
+<div id="editChildLinkModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title" id="eclTitle">Edit Child Schedule</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="editChildLinkModal">&times;</button>
+        </div>
+        <form id="editChildLinkForm" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field">
+                    <label>Relationship</label>
+                    <select class="sp-select" id="eclRel" name="relationship">
+                        <option value="Parent">Parent</option>
+                        <option value="Father">Father</option>
+                        <option value="Mother">Mother</option>
+                        <option value="Guardian">Guardian</option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Route</label>
+                    <select class="sp-select sp-route-stop-source" id="eclRouteId" name="assigned_route_id" data-stop-targets="eclPickupId,eclDropId">
+                        <option value="">-- Unassigned --</option>
+                        <option th:each="r : ${routes}" th:value="${r.id}" th:text="${r.routeName}"></option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Pickup Stop</label>
+                    <select class="sp-select" id="eclPickupId" name="pickup_stop_id">
+                        <option value="">-- Select --</option>
+                        <th:block th:each="r : ${routes}">
+                            <option th:each="st : ${r.stops}" th:value="${st.id}" th:attr="data-route-id=${r.id}" th:text="${st.stopName + ' (' + r.routeName + ')'}"></option>
+                        </th:block>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Drop Stop</label>
+                    <select class="sp-select" id="eclDropId" name="drop_stop_id">
+                        <option value="">-- Select --</option>
+                        <th:block th:each="r : ${routes}">
+                            <option th:each="st : ${r.stops}" th:value="${st.id}" th:attr="data-route-id=${r.id}" th:text="${st.stopName + ' (' + r.routeName + ')'}"></option>
+                        </th:block>
+                    </select>
+                </div>
+                <div class="sp-field"><label>Pickup Time</label><input class="sp-input" id="eclPTime" type="text" name="pickup_time"></div>
+                <div class="sp-field"><label>Drop Time</label><input class="sp-input" id="eclDTime" type="text" name="drop_time"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="editChildLinkModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Save schedule</button>
+            </div>
+        </form>
+    </div>
+</div>
 
-    <script>
-        // Tab switching logic
-        function switchAdminTab(tabName, btnElement) {
-            document.querySelectorAll('.admin-tab-pane').forEach(el => el.style.display = 'none');
-            document.querySelectorAll('.sidebar-nav-btn').forEach(btn => {
-                btn.style.background = 'transparent';
-                btn.style.color = '#94a3b8';
-            });
+<div id="addRouteModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Create School / PU Route</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="addRouteModal">&times;</button>
+        </div>
+        <form th:action="@{/school-pu/admin/route/add}" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field sp-form-full"><label>Route Name *</label><input class="sp-input" type="text" name="route_name" required></div>
+                <div class="sp-field sp-ac-wrap">
+                    <label>Source (type to select place) *</label>
+                    <input class="sp-input sp-place-input" type="text" name="source" id="arSource" data-lat-target="arSLat" data-lon-target="arSLon" autocomplete="off" required>
+                    <input type="hidden" name="start_latitude" id="arSLat">
+                    <input type="hidden" name="start_longitude" id="arSLon">
+                    <div class="sp-ac-menu"></div>
+                </div>
+                <div class="sp-field sp-ac-wrap">
+                    <label>Destination (type to select place) *</label>
+                    <input class="sp-input sp-place-input" type="text" name="destination" id="arDest" data-lat-target="arDLat" data-lon-target="arDLon" autocomplete="off" required>
+                    <input type="hidden" name="destination_latitude" id="arDLat">
+                    <input type="hidden" name="destination_longitude" id="arDLon">
+                    <div class="sp-ac-menu"></div>
+                </div>
+                <div class="sp-field">
+                    <label>Category *</label>
+                    <select class="sp-select" name="category" required>
+                        <option value="school">School</option>
+                        <option value="pu">PU College</option>
+                    </select>
+                </div>
+                <div class="sp-field"><label>Distance (km)</label><input class="sp-input" type="number" step="0.1" name="total_distance_km" value="10"></div>
+                <div class="sp-field"><label>Departure Time</label><input class="sp-input" type="text" name="departure_time" value="07:45 AM"></div>
+                <div class="sp-field"><label>Est. Arrival Time</label><input class="sp-input" type="text" name="estimated_arrival_time" value="08:45 AM"></div>
+                <div class="sp-field sp-form-full"><label>Description</label><input class="sp-input" type="text" name="description"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="addRouteModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Create route</button>
+            </div>
+        </form>
+    </div>
+</div>
 
-            const activeTab = document.getElementById('tab-' + tabName);
-            if (activeTab) {
-                activeTab.style.display = 'block';
-                if (btnElement) {
-                    btnElement.style.background = '#059669';
-                    btnElement.style.color = 'white';
-                }
-            }
+<div id="editRouteModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Edit Route</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="editRouteModal">&times;</button>
+        </div>
+        <form id="editRouteForm" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field sp-form-full"><label>Route Name *</label><input class="sp-input" id="erName" type="text" name="route_name" required></div>
+                <div class="sp-field sp-ac-wrap">
+                    <label>Source (type to select place) *</label>
+                    <input class="sp-input sp-place-input" id="erSource" type="text" name="source" data-lat-target="erSLat" data-lon-target="erSLon" autocomplete="off" required>
+                    <input type="hidden" id="erSLat" name="start_latitude">
+                    <input type="hidden" id="erSLon" name="start_longitude">
+                    <div class="sp-ac-menu"></div>
+                </div>
+                <div class="sp-field sp-ac-wrap">
+                    <label>Destination (type to select place) *</label>
+                    <input class="sp-input sp-place-input" id="erDest" type="text" name="destination" data-lat-target="erDLat" data-lon-target="erDLon" autocomplete="off" required>
+                    <input type="hidden" id="erDLat" name="destination_latitude">
+                    <input type="hidden" id="erDLon" name="destination_longitude">
+                    <div class="sp-ac-menu"></div>
+                </div>
+                <div class="sp-field">
+                    <label>Category *</label>
+                    <select class="sp-select" id="erCat" name="category" required>
+                        <option value="school">School</option>
+                        <option value="pu">PU College</option>
+                    </select>
+                </div>
+                <div class="sp-field"><label>Distance (km)</label><input class="sp-input" id="erDist" type="number" step="0.1" name="total_distance_km"></div>
+                <div class="sp-field"><label>Departure Time</label><input class="sp-input" id="erDep" type="text" name="departure_time"></div>
+                <div class="sp-field"><label>Est. Arrival Time</label><input class="sp-input" id="erArr" type="text" name="estimated_arrival_time"></div>
+                <div class="sp-field sp-form-full"><label>Description</label><input class="sp-input" id="erDesc" type="text" name="description"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="editRouteModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Update route</button>
+            </div>
+        </form>
+    </div>
+</div>
 
-            if (tabName === 'live-map') {
-                setTimeout(() => { if (fleetMap) fleetMap.invalidateSize(); }, 200);
-            }
-        }
+<div id="addStopModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Add Route Stop</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="addStopModal">&times;</button>
+        </div>
+        <form th:action="@{/school-pu/admin/stop/add}" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field sp-form-full">
+                    <label>Route *</label>
+                    <select class="sp-select" id="asRouteId" name="route_id" required>
+                        <option th:each="r : ${routes}" th:value="${r.id}" th:text="${r.routeName}"></option>
+                    </select>
+                </div>
+                <div class="sp-field sp-form-full sp-ac-wrap">
+                    <label>Stop Name (type to search places &amp; saved stops) *</label>
+                    <input class="sp-input sp-place-input" id="asStopName" type="text" name="stop_name" data-lat-target="asLat" data-lon-target="asLon" autocomplete="off" required>
+                    <div class="sp-ac-menu"></div>
+                </div>
+                <div class="sp-field"><label>Latitude *</label><input class="sp-input" id="asLat" type="number" step="any" name="latitude" required></div>
+                <div class="sp-field"><label>Longitude *</label><input class="sp-input" id="asLon" type="number" step="any" name="longitude" required></div>
+                <div class="sp-field"><label>Stop Order *</label><input class="sp-input" type="number" name="stop_order" min="1" value="1" required></div>
+                <div class="sp-field"><label>Scheduled Arrival (e.g. 08:10 AM)</label><input class="sp-input" type="text" name="scheduled_time" placeholder="Optional"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="addStopModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Save stop</button>
+            </div>
+        </form>
+    </div>
+</div>
 
-        function openAddStopModal(routeId) {
-            document.getElementById('stopRouteIdInput').value = routeId;
-            document.getElementById('addStopModal').style.display = 'flex';
-        }
+<div id="editStopModal" class="sp-modal">
+    <div class="sp-modal-dialog">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title">Edit Route Stop</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="editStopModal">&times;</button>
+        </div>
+        <form id="editStopForm" method="post">
+            <div class="sp-form-grid">
+                <div class="sp-field sp-form-full sp-ac-wrap">
+                    <label>Stop Name (type to search places &amp; saved stops) *</label>
+                    <input class="sp-input sp-place-input" id="estName" type="text" name="stop_name" data-lat-target="estLat" data-lon-target="estLon" autocomplete="off" required>
+                    <div class="sp-ac-menu"></div>
+                </div>
+                <div class="sp-field"><label>Latitude *</label><input class="sp-input" id="estLat" type="number" step="any" name="latitude" required></div>
+                <div class="sp-field"><label>Longitude *</label><input class="sp-input" id="estLon" type="number" step="any" name="longitude" required></div>
+                <div class="sp-field"><label>Stop Order *</label><input class="sp-input" id="estOrder" type="number" name="stop_order" min="1" required></div>
+                <div class="sp-field"><label>Scheduled Arrival</label><input class="sp-input" id="estSched" type="text" name="scheduled_time" placeholder="e.g. 08:10 AM"></div>
+            </div>
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="editStopModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Update stop</button>
+            </div>
+        </form>
+    </div>
+</div>
 
-        // Live Leaflet Fleet Map
-        let fleetMap = null;
-        const fleetMarkers = {};
+<div id="assignmentModal" class="sp-modal">
+    <div class="sp-modal-dialog" style="max-width:600px;">
+        <div class="sp-modal-head">
+            <h3 class="sp-modal-title" id="amTitle">Assign / Replace Bus &amp; Driver</h3>
+            <button type="button" class="sp-modal-close" data-close-modal="assignmentModal">&times;</button>
+        </div>
+        <form th:action="@{/school-pu/admin/assignment/apply}" method="post">
+            <input type="hidden" id="amRouteId" name="route_id">
+            <input type="hidden" id="amActionType" name="action_type" value="ASSIGN">
+            <input type="hidden" id="amStuCount" value="0">
 
-        function initFleetMap() {
-            const mapContainer = document.getElementById('adminFleetMap');
-            if (!mapContainer) return;
+            <div class="sp-form-grid">
+                <div class="sp-field sp-form-full" style="background:#f8fafc;border:1px solid var(--sp-border);border-radius:10px;padding:10px 12px;">
+                    <div style="font-weight:800;font-size:0.9rem;" id="amRouteSummary">Route</div>
+                    <div style="font-size:0.79rem;color:var(--sp-muted);margin-top:3px;" id="amCurrentSummary">Current assignment</div>
+                </div>
 
-            // Centered on Shivamogga & PESITM Campus
-            fleetMap = L.map('adminFleetMap').setView([13.9450, 75.5450], 12);
+                <div class="sp-field">
+                    <label>Select Available Bus</label>
+                    <select class="sp-select" id="amBusSelect" name="bus_id">
+                        <option value="">-- Keep current / Unchanged --</option>
+                        <option th:each="b : ${buses}"
+                                th:value="${b.id}"
+                                th:attr="data-cap=${b.capacity},data-status=${b.status},data-active-trip=${b.activeTripId != null ? 'true' : 'false'},data-assigned-route=${b.assignedRouteId != null ? b.assignedRouteId : ''},data-cat=${b.category}"
+                                th:text="${b.busNumber + ' (' + b.capacity + ' seats · ' + #strings.toUpperCase(b.category) + ')'}"></option>
+                    </select>
+                </div>
 
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '&copy; OpenStreetMap contributors'
-            }).addTo(fleetMap);
+                <div class="sp-field">
+                    <label>Select Available Driver</label>
+                    <select class="sp-select" id="amDriverSelect" name="driver_id">
+                        <option value="">-- Keep current / Unchanged --</option>
+                        <option th:each="d : ${drivers}"
+                                th:value="${d.id}"
+                                th:attr="data-status=${d.status},data-assigned-route=${d.assignedRouteId != null ? d.assignedRouteId : ''},data-cat=${d.category}"
+                                th:text="${d.fullName + ' (' + #strings.toUpperCase(d.category) + ')'}"></option>
+                    </select>
+                </div>
 
-            refreshFleetLocations();
-            setInterval(refreshFleetLocations, 4000);
-        }
+                <div id="amCapacityWarn" class="sp-warn-banner sp-form-full" style="display:none;"></div>
 
-        async function refreshFleetLocations() {
-            try {
-                const res = await fetch('/api/admin/active-fleet-locations');
-                const data = await res.json();
-                if (!data || !data.fleet) return;
+                <div class="sp-field">
+                    <label>Assignment Type *</label>
+                    <select class="sp-select" id="amMode" name="assignment_mode">
+                        <option value="permanent">Permanent</option>
+                        <option value="temporary">Temporary (auto-reverts after end date)</option>
+                    </select>
+                </div>
 
-                const busIcon = L.divIcon({
-                    className: 'custom-bus-marker',
-                    html: `<div style="background: #059669; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); font-size: 16px;"><i class="fa-solid fa-bus"></i></div>`,
-                    iconSize: [36, 36],
-                    iconAnchor: [18, 18]
-                });
+                <div class="sp-field">
+                    <label>Reason *</label>
+                    <input class="sp-input" id="amReason" type="text" name="reason" required placeholder="e.g. Scheduled service / Breakdown / Leave">
+                </div>
 
-                data.fleet.forEach(item => {
-                    if (item.has_location) {
-                        const latLng = [item.latitude, item.longitude];
-                        const resolver = window.LocationLabelResolver;
-                        const esc = resolver ? resolver.escapeHtml : (s) => String(s ?? '');
-                        const locKey = resolver ? resolver.makeKey(item.latitude, item.longitude) : null;
-                        const cached = resolver ? resolver.getCached(item.latitude, item.longitude) : null;
-                        const makePopup = (geo) => `
-                            <div style="font-family: 'Inter', sans-serif; padding: 4px; max-width: 240px;">
-                                <strong style="font-size: 14px; color: #0f172a;">${esc(item.bus_number)}</strong><br>
-                                <span style="font-size: 12px; color: #059669; font-weight: 600;">${esc(item.bus_name)}</span><br>
-                                <span style="font-size: 12px; color: #64748b;">Driver: ${esc(item.driver_name || 'N/A')}</span><br>
-                                <span style="font-size: 11px; color: #475569;">Route: ${esc(item.route_name || 'Assigned')}</span><br>
-                                ${geo && geo.full_address ? `<span style="font-size: 11px; color: #0f172a; display:block; margin: 3px 0;"><strong>Location:</strong> ${esc(geo.full_address)}</span>` : `<span style="font-size: 11px; color: #64748b;">GPS: ${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}</span><br>`}
-                                <span style="font-size: 11px; color: #10b981;">Speed: ${item.speed || 0} km/h</span>
-                            </div>
-                        `;
-                        const popupContent = makePopup(cached);
+                <div class="sp-field am-temp-only" style="display:none;">
+                    <label>Effective From *</label>
+                    <input class="sp-input" id="amEffFrom" type="date" name="effective_from">
+                </div>
+                <div class="sp-field am-temp-only" style="display:none;">
+                    <label>Effective To *</label>
+                    <input class="sp-input" id="amEffTo" type="date" name="effective_to">
+                </div>
 
-                        if (fleetMarkers[item.bus_id]) {
-                            fleetMarkers[item.bus_id].setLatLng(latLng);
-                            fleetMarkers[item.bus_id].setPopupContent(popupContent);
-                        } else {
-                            const marker = L.marker(latLng, { icon: busIcon }).addTo(fleetMap);
-                            marker.bindPopup(popupContent);
-                            fleetMarkers[item.bus_id] = marker;
-                        }
-                        if (resolver && !cached && locKey) {
-                            resolver.resolve(item.latitude, item.longitude).then((geo) => {
-                                const m = fleetMarkers[item.bus_id];
-                                if (m && resolver.makeKey(m.getLatLng().lat, m.getLatLng().lng) === locKey) {
-                                    m.setPopupContent(makePopup(geo));
-                                }
-                            });
-                        }
-                    }
-                });
-            } catch (err) {
-                console.warn("Fleet refresh:", err);
-            }
-        }
+                <div class="sp-field sp-form-full" style="border:1px solid #fecaca;background:#fef2f2;border-radius:10px;padding:10px 12px;">
+                    <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;color:#991b1b;">
+                        <input type="checkbox" id="amBreakdownChk" name="breakdown_mid_trip" value="true">
+                        <span>Breakdown / close current active trip immediately (rejects old bus GPS &amp; lets replacement driver start fresh)</span>
+                    </label>
+                </div>
 
-        document.addEventListener('DOMContentLoaded', () => {
-            initFleetMap();
+                <div class="sp-field">
+                    <label>Mark Previous Bus As</label>
+                    <select class="sp-select" id="amOldBusStatus" name="old_bus_status_after">
+                        <option value="">Leave unchanged</option>
+                        <option value="in_repair">In repair</option>
+                        <option value="out_of_service">Out of service</option>
+                    </select>
+                </div>
+                <div class="sp-field">
+                    <label>Mark Previous Driver As</label>
+                    <select class="sp-select" id="amOldDriverStatus" name="old_driver_status_after">
+                        <option value="">Leave unchanged</option>
+                        <option value="on_leave">On leave</option>
+                        <option value="available">Available</option>
+                    </select>
+                </div>
 
-            // Check URL tab parameter e.g. ?tab=buses
-            const params = new URLSearchParams(window.location.search);
-            const tab = params.get('tab');
-            if (tab) {
-                const targetBtn = document.querySelector(`.sidebar-nav-btn[data-tab="${tab}"]`);
-                switchAdminTab(tab, targetBtn);
-            }
-        });
-    </script>
+                <div class="sp-field sp-form-full">
+                    <label>Notes</label>
+                    <textarea class="sp-textarea" name="notes" rows="2" placeholder="Optional details for the audit log..."></textarea>
+                </div>
+            </div>
 
+            <div class="sp-modal-actions">
+                <button type="button" class="sp-btn sp-btn-outline" data-close-modal="assignmentModal">Cancel</button>
+                <button type="submit" class="sp-btn sp-btn-primary">Confirm assignment</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script th:src="@{/js/school_pu_admin.js?v=4}"></script>
 </body>
 </html>

@@ -18,6 +18,37 @@ public class Student {
     private String fullName;
     private String email;
     private Boolean isActive = true;
+    private Integer assignedBusId;
+    private String assignedBusNumber;
+    private Integer assignedRouteId;
+    private String assignedRouteName;
+    private Integer pickupStopId;
+    private String pickupStopName;
+    private Integer dropStopId;
+    private String dropStopName;
+    private String pickupTime;
+    private String dropTime;
+
+    public Integer getAssignedBusId() { return assignedBusId; }
+    public void setAssignedBusId(Integer assignedBusId) { this.assignedBusId = assignedBusId; }
+    public String getAssignedBusNumber() { return assignedBusNumber; }
+    public void setAssignedBusNumber(String assignedBusNumber) { this.assignedBusNumber = assignedBusNumber; }
+    public Integer getAssignedRouteId() { return assignedRouteId; }
+    public void setAssignedRouteId(Integer assignedRouteId) { this.assignedRouteId = assignedRouteId; }
+    public String getAssignedRouteName() { return assignedRouteName; }
+    public void setAssignedRouteName(String assignedRouteName) { this.assignedRouteName = assignedRouteName; }
+    public Integer getPickupStopId() { return pickupStopId; }
+    public void setPickupStopId(Integer pickupStopId) { this.pickupStopId = pickupStopId; }
+    public String getPickupStopName() { return pickupStopName; }
+    public void setPickupStopName(String pickupStopName) { this.pickupStopName = pickupStopName; }
+    public Integer getDropStopId() { return dropStopId; }
+    public void setDropStopId(Integer dropStopId) { this.dropStopId = dropStopId; }
+    public String getDropStopName() { return dropStopName; }
+    public void setDropStopName(String dropStopName) { this.dropStopName = dropStopName; }
+    public String getPickupTime() { return pickupTime; }
+    public void setPickupTime(String pickupTime) { this.pickupTime = pickupTime; }
+    public String getDropTime() { return dropTime; }
+    public void setDropTime(String dropTime) { this.dropTime = dropTime; }
 
     public Student() {}
 

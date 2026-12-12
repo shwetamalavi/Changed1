@@ -22,13 +22,16 @@ public class SchoolPuDriverController {
     private final BusDao busDao;
     private final RouteDao routeDao;
     private final TripDao tripDao;
+    private final RouteAssignmentDao routeAssignmentDao;
 
-    public SchoolPuDriverController(DriverDao driverDao, UserDao userDao, BusDao busDao, RouteDao routeDao, TripDao tripDao) {
+    public SchoolPuDriverController(DriverDao driverDao, UserDao userDao, BusDao busDao,
+                                    RouteDao routeDao, TripDao tripDao, RouteAssignmentDao routeAssignmentDao) {
         this.driverDao = driverDao;
         this.userDao = userDao;
         this.busDao = busDao;
         this.routeDao = routeDao;
         this.tripDao = tripDao;
+        this.routeAssignmentDao = routeAssignmentDao;
     }
 
     @GetMapping("/dashboard")
@@ -53,6 +56,8 @@ public class SchoolPuDriverController {
                 return "redirect:/school-pu/login?role=driver";
             }
         }
+
+        routeAssignmentDao.processExpiredTemporaryReplacements();
 
         Driver driver = driverDao.findByUserId(userId);
         if (driver == null) {

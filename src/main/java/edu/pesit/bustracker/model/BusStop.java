@@ -10,6 +10,7 @@ public class BusStop {
     private BigDecimal latitude;
     private BigDecimal longitude;
     private Integer stopOrder;
+    private String scheduledTime;
     private LocalDateTime createdAt;
 
     public BusStop() {}
@@ -31,6 +32,10 @@ public class BusStop {
 
     public Integer getStopOrder() { return stopOrder; }
     public void setStopOrder(Integer stopOrder) { this.stopOrder = stopOrder; }
+
+    public String getScheduledTime() { return scheduledTime; }
+    public void setScheduledTime(String scheduledTime) { this.scheduledTime = scheduledTime; }
+    public String getScheduled_time() { return scheduledTime; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

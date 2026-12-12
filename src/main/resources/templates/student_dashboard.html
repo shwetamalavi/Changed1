@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/style.css?v=80">
 
     <!-- Leaflet CSS for OpenStreetMap -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
@@ -1307,8 +1307,90 @@
                                 Tip: Search any place above or tap directly on the map to set your destination pin.
                             </div>
 
-                            <!-- Embedded Live Interactive Map Canvas -->
-                            <div id="studentInteractiveMap" style="width:100%; height:400px; border-radius:10px; border:1px solid #cbd5e1; background:#e2e8f0; position:relative; z-index:1;"></div>
+                            <!-- Embedded Live Interactive Map Canvas (Pastel Map + Legend + North/Zoom Stack) -->
+                            <div class="tx-map-stage">
+                                <div id="studentInteractiveMap" class="tx-interactive-map-canvas tx-map-type-default" data-map-type="default"></div>
+
+                                <div class="tx-map-legend" aria-label="Map Legend">
+                                    <div class="tx-legend-item">
+                                        <span class="tx-legend-route-swatch"></span>
+                                        <span>Bus Route</span>
+                                    </div>
+                                    <div class="tx-legend-item">
+                                        <span class="tx-legend-bus-swatch"><i class="fa-solid fa-bus"></i></span>
+                                        <span>Current Bus</span>
+                                    </div>
+                                    <div class="tx-legend-item">
+                                        <span class="tx-legend-next-swatch"><i class="fa-solid fa-location-dot"></i></span>
+                                        <span>Next Stop</span>
+                                    </div>
+                                    <div class="tx-legend-item">
+                                        <span class="tx-legend-other-swatch"><i class="fa-solid fa-location-dot"></i></span>
+                                        <span>Other Stops</span>
+                                    </div>
+                                </div>
+
+                                <div class="tx-map-controls-stack">
+                                    <button type="button" class="tx-north-badge" onclick="window.StudentMapEngine && window.StudentMapEngine.centerOnBus()" title="North · Center on Bus">
+                                        <span class="tx-north-arrow"></span>
+                                        <span>N</span>
+                                    </button>
+                                    <div class="tx-zoom-pill">
+                                        <button type="button" class="tx-zoom-btn" onclick="window.StudentMapEngine && window.StudentMapEngine.zoomIn()" title="Zoom in">+</button>
+                                        <button type="button" class="tx-zoom-btn" onclick="window.StudentMapEngine && window.StudentMapEngine.zoomOut()" title="Zoom out">&minus;</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Map Type Selector (Default | Satellite | Terrain) -->
+                            <div class="tx-map-type-card" id="txInlineMapTypeCard" role="region" aria-label="Map type">
+                                <div class="tx-map-type-title">Map type</div>
+                                <div class="tx-map-type-grid" role="group" aria-label="Map type options">
+                                    <button type="button" class="tx-map-type-tile is-selected" data-map-type="default" aria-pressed="true" onclick="window.setTransitMapType && window.setTransitMapType('default')">
+                                        <span class="tx-mt-thumb" aria-hidden="true">
+                                            <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+                                                <rect width="72" height="72" fill="#f5f2e8"/>
+                                                <path d="M0 12 L24 8 L28 32 L0 36 Z" fill="#c7e8c4"/>
+                                                <path d="M44 42 L72 38 L72 72 L40 72 Z" fill="#cde8c8"/>
+                                                <path d="M48 0 Q56 26 42 54 L54 72 L66 72 Q62 32 60 0 Z" fill="#b4dbf7"/>
+                                                <path d="M0 44 L72 22" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+                                                <path d="M18 0 L38 72" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+                                                <path d="M0 20 L72 52" stroke="#fbd38d" stroke-width="4" stroke-linecap="round"/>
+                                            </svg>
+                                        </span>
+                                        <span class="tx-mt-label">Default</span>
+                                    </button>
+                                    <button type="button" class="tx-map-type-tile" data-map-type="satellite" aria-pressed="false" onclick="window.setTransitMapType && window.setTransitMapType('satellite')">
+                                        <span class="tx-mt-thumb" aria-hidden="true">
+                                            <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+                                                <rect width="72" height="72" fill="#234232"/>
+                                                <rect x="0" y="0" width="32" height="28" fill="#2e563f"/>
+                                                <rect x="34" y="4" width="38" height="24" fill="#3a6646"/>
+                                                <rect x="4" y="32" width="26" height="38" fill="#1b3528"/>
+                                                <rect x="34" y="34" width="36" height="36" fill="#2b4e4c"/>
+                                                <circle cx="18" cy="18" r="10" fill="#41734d" opacity="0.65"/>
+                                                <circle cx="52" cy="52" r="13" fill="#1e3b38" opacity="0.7"/>
+                                                <path d="M0 30 L72 28" stroke="rgba(226,232,240,0.55)" stroke-width="2.5"/>
+                                                <path d="M32 0 L34 72" stroke="rgba(226,232,240,0.45)" stroke-width="2"/>
+                                            </svg>
+                                        </span>
+                                        <span class="tx-mt-label">Satellite</span>
+                                    </button>
+                                    <button type="button" class="tx-map-type-tile" data-map-type="terrain" aria-pressed="false" onclick="window.setTransitMapType && window.setTransitMapType('terrain')">
+                                        <span class="tx-mt-thumb" aria-hidden="true">
+                                            <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+                                                <rect width="72" height="72" fill="#e8e2ce"/>
+                                                <path d="M0 54 Q20 34 38 42 T72 30 L72 72 L0 72 Z" fill="#cde0bc"/>
+                                                <path d="M0 64 Q24 46 44 54 T72 44 L72 72 L0 72 Z" fill="#b7d2a4"/>
+                                                <path d="M10 18 Q28 10 46 18 T70 12" fill="none" stroke="#b9ab8e" stroke-width="1.4"/>
+                                                <path d="M4 32 Q24 22 44 30 T70 22" fill="none" stroke="#9eb58c" stroke-width="1.4"/>
+                                                <path d="M18 46 L30 28 L42 46 Z" fill="#a8c295" opacity="0.7"/>
+                                            </svg>
+                                        </span>
+                                        <span class="tx-mt-label">Terrain</span>
+                                    </button>
+                                </div>
+                            </div>
 
                             <!-- Dynamic Journey Distance, ETA & Routing Engine Metrics -->
                             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-top:0.75rem;">
@@ -1386,8 +1468,53 @@
                     </div>
                 </div>
 
-                <!-- Right Column: Bus Details, ETA Calculator, and Sequential Stops -->
+                <!-- Right Column: Reference Stacked Summary Cards + Details/ETA/Alarm -->
                 <div class="details-column">
+
+                    <!-- Right Card 1: Dark Navy Header ("Bus Route - <bus>", "Live Tracking") -->
+                    <div class="tx-route-header-card" id="txRightHeaderCard">
+                        <div class="tx-route-header-icon">
+                            <i class="fa-solid fa-bus"></i>
+                        </div>
+                        <div style="min-width:0; flex:1;">
+                            <h3 class="tx-route-header-title">Bus Route &ndash; <span id="txHeaderBusName">--</span></h3>
+                            <div class="tx-route-header-sub" id="txHeaderSubtitle">Waiting for GPS</div>
+                        </div>
+                    </div>
+
+                    <!-- Right Card 2: Soft Green Next Stop & Estimated Arrival -->
+                    <div class="tx-next-stop-card" id="txRightNextStopCard">
+                        <div class="tx-next-stop-row">
+                            <div class="tx-ns-icon"><i class="fa-solid fa-location-dot"></i></div>
+                            <div style="min-width:0; flex:1;">
+                                <div class="tx-ns-label">Next Stop</div>
+                                <div class="tx-ns-stop-value" id="txCardNextStopName">--</div>
+                            </div>
+                        </div>
+                        <div class="tx-next-stop-row">
+                            <div class="tx-ns-icon tx-ns-icon-clock"><i class="fa-regular fa-clock"></i></div>
+                            <div style="min-width:0; flex:1;">
+                                <div class="tx-ns-label">Estimated Arrival</div>
+                                <div class="tx-ns-eta-value" id="txCardNextStopEta">--</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Card 3: Route Progress Vertical Timeline -->
+                    <div class="tx-route-progress-card" id="txRouteProgressCard">
+                        <div class="tx-rp-header">
+                            <h3 class="tx-rp-title">
+                                <i class="fa-solid fa-diagram-project"></i>
+                                <span>Route Progress</span>
+                            </h3>
+                            <button type="button" class="btn btn-sm btn-outline-primary" style="font-size:0.72rem; padding:2px 8px;" onclick="toggleMapView(true)" title="Open full map view">
+                                Full Map
+                            </button>
+                        </div>
+                        <div class="tx-rp-list" id="txRouteProgressList">
+                            <div class="small text-muted py-2">Waiting for GPS / active bus route...</div>
+                        </div>
+                    </div>
 
                     <!-- Official Registration & USN Verification Card -->
                     <div class="info-card" th:if="${student_registration != null}" style="border-left: 4px solid #2563eb;">
@@ -1606,6 +1733,38 @@
 
                 </div>
 
+                <!-- Full-width Bottom Status Bar (4 cols desktop / 2x2 grid mobile) -->
+                <div class="tx-bottom-status-bar" id="txBottomStatusBar">
+                    <div class="tx-status-cell">
+                        <div class="tx-status-cell-icon"><i class="fa-solid fa-bus"></i></div>
+                        <div class="tx-status-cell-meta">
+                            <span class="tx-status-cell-label">Bus Status</span>
+                            <span class="tx-status-cell-val" id="txBottomBusStatus">Waiting for GPS</span>
+                        </div>
+                    </div>
+                    <div class="tx-status-cell">
+                        <div class="tx-status-cell-icon"><i class="fa-solid fa-route"></i></div>
+                        <div class="tx-status-cell-meta">
+                            <span class="tx-status-cell-label">Route</span>
+                            <span class="tx-status-cell-val" id="txBottomRoute">--</span>
+                        </div>
+                    </div>
+                    <div class="tx-status-cell">
+                        <div class="tx-status-cell-icon"><i class="fa-regular fa-clock"></i></div>
+                        <div class="tx-status-cell-meta">
+                            <span class="tx-status-cell-label">Last Updated</span>
+                            <span class="tx-status-cell-val" id="txBottomLastUpdated">--</span>
+                        </div>
+                    </div>
+                    <div class="tx-status-cell">
+                        <div class="tx-status-cell-icon"><i class="fa-solid fa-arrows-rotate"></i></div>
+                        <div class="tx-status-cell-meta">
+                            <span class="tx-status-cell-label">Updates Every</span>
+                            <span class="tx-status-cell-val" id="txBottomUpdateInterval">2 Seconds</span>
+                        </div>
+                    </div>
+                </div>
+
             </div>
 
         </div>
@@ -1625,7 +1784,89 @@
         </div>
 
         <!-- Full Map View Canvas -->
-        <div id="busMap" class="map-fullscreen-canvas"></div>
+        <div id="busMap" class="map-fullscreen-canvas tx-map-type-default" data-map-type="default"></div>
+
+        <!-- Same Legend at bottom-left on #busMap -->
+        <div class="tx-map-legend" aria-label="Map Legend">
+            <div class="tx-legend-item">
+                <span class="tx-legend-route-swatch"></span>
+                <span>Bus Route</span>
+            </div>
+            <div class="tx-legend-item">
+                <span class="tx-legend-bus-swatch"><i class="fa-solid fa-bus"></i></span>
+                <span>Current Bus</span>
+            </div>
+            <div class="tx-legend-item">
+                <span class="tx-legend-next-swatch"><i class="fa-solid fa-location-dot"></i></span>
+                <span>Next Stop</span>
+            </div>
+            <div class="tx-legend-item">
+                <span class="tx-legend-other-swatch"><i class="fa-solid fa-location-dot"></i></span>
+                <span>Other Stops</span>
+            </div>
+        </div>
+
+        <!-- Same North Indicator + Zoom +/- Controls at bottom-right on #busMap -->
+        <div class="tx-map-controls-stack">
+            <button type="button" class="tx-north-badge" onclick="recenterMap()" title="North · Center on Bus">
+                <span class="tx-north-arrow"></span>
+                <span>N</span>
+            </button>
+            <div class="tx-zoom-pill">
+                <button type="button" class="tx-zoom-btn" onclick="window.zoomModalBusMapIn && window.zoomModalBusMapIn()" title="Zoom in">+</button>
+                <button type="button" class="tx-zoom-btn" onclick="window.zoomModalBusMapOut && window.zoomModalBusMapOut()" title="Zoom out">&minus;</button>
+            </div>
+        </div>
+
+        <!-- Fullscreen Map Type Selector (Bottom-center, avoiding Legend & Zoom Controls) -->
+        <div class="tx-map-type-card is-fullscreen" id="txModalMapTypeCard" role="region" aria-label="Map type">
+            <div class="tx-map-type-title">Map type</div>
+            <div class="tx-map-type-grid" role="group" aria-label="Map type options">
+                <button type="button" class="tx-map-type-tile is-selected" data-map-type="default" aria-pressed="true" onclick="window.setTransitMapType && window.setTransitMapType('default')">
+                    <span class="tx-mt-thumb" aria-hidden="true">
+                        <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="72" height="72" fill="#f5f2e8"/>
+                            <path d="M0 12 L24 8 L28 32 L0 36 Z" fill="#c7e8c4"/>
+                            <path d="M44 42 L72 38 L72 72 L40 72 Z" fill="#cde8c8"/>
+                            <path d="M48 0 Q56 26 42 54 L54 72 L66 72 Q62 32 60 0 Z" fill="#b4dbf7"/>
+                            <path d="M0 44 L72 22" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+                            <path d="M18 0 L38 72" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+                            <path d="M0 20 L72 52" stroke="#fbd38d" stroke-width="4" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <span class="tx-mt-label">Default</span>
+                </button>
+                <button type="button" class="tx-map-type-tile" data-map-type="satellite" aria-pressed="false" onclick="window.setTransitMapType && window.setTransitMapType('satellite')">
+                    <span class="tx-mt-thumb" aria-hidden="true">
+                        <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="72" height="72" fill="#234232"/>
+                            <rect x="0" y="0" width="32" height="28" fill="#2e563f"/>
+                            <rect x="34" y="4" width="38" height="24" fill="#3a6646"/>
+                            <rect x="4" y="32" width="26" height="38" fill="#1b3528"/>
+                            <rect x="34" y="34" width="36" height="36" fill="#2b4e4c"/>
+                            <circle cx="18" cy="18" r="10" fill="#41734d" opacity="0.65"/>
+                            <circle cx="52" cy="52" r="13" fill="#1e3b38" opacity="0.7"/>
+                            <path d="M0 30 L72 28" stroke="rgba(226,232,240,0.55)" stroke-width="2.5"/>
+                            <path d="M32 0 L34 72" stroke="rgba(226,232,240,0.45)" stroke-width="2"/>
+                        </svg>
+                    </span>
+                    <span class="tx-mt-label">Satellite</span>
+                </button>
+                <button type="button" class="tx-map-type-tile" data-map-type="terrain" aria-pressed="false" onclick="window.setTransitMapType && window.setTransitMapType('terrain')">
+                    <span class="tx-mt-thumb" aria-hidden="true">
+                        <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="72" height="72" fill="#e8e2ce"/>
+                            <path d="M0 54 Q20 34 38 42 T72 30 L72 72 L0 72 Z" fill="#cde0bc"/>
+                            <path d="M0 64 Q24 46 44 54 T72 44 L72 72 L0 72 Z" fill="#b7d2a4"/>
+                            <path d="M10 18 Q28 10 46 18 T70 12" fill="none" stroke="#b9ab8e" stroke-width="1.4"/>
+                            <path d="M4 32 Q24 22 44 30 T70 22" fill="none" stroke="#9eb58c" stroke-width="1.4"/>
+                            <path d="M18 46 L30 28 L42 46 Z" fill="#a8c295" opacity="0.7"/>
+                        </svg>
+                    </span>
+                    <span class="tx-mt-label">Terrain</span>
+                </button>
+            </div>
+        </div>
 
         <!-- Floating Map Utility Buttons (Recenter / Fit Bounds / Show All Routes) -->
         <div class="map-overlay-controls">
@@ -2317,9 +2558,9 @@
             th:src="'https://maps.googleapis.com/maps/api/js?key=' + ${google_maps_api_key} + '&libraries=places,geometry'"></script>
 
     <!-- Embedded Google Maps-like Student Live Navigation Engine -->
-    <script src="/js/student_google_maps.js?v=75"></script>
+    <script src="/js/student_google_maps.js?v=78"></script>
 
     <!-- Student Dashboard Map & Tracking Logic with Cache-Busting Version Query -->
-    <script src="/js/student_map.js?v=76"></script>
+    <script src="/js/student_map.js?v=79"></script>
 </body>
 </html>

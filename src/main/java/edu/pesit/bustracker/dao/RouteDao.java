@@ -60,12 +60,30 @@ public class RouteDao {
             if (bName != null) r.setAssignedBusName(bName);
         } catch (Exception ignored) {}
         try {
+            int bCap = rs.getInt("assigned_bus_capacity");
+            if (!rs.wasNull()) r.setAssignedBusCapacity(bCap);
+        } catch (Exception ignored) {}
+        try {
+            String bSt = rs.getString("assigned_bus_status");
+            if (bSt != null) r.setAssignedBusStatus(bSt);
+        } catch (Exception ignored) {}
+        try {
             String dName = rs.getString("assigned_driver_name");
             if (dName != null) r.setAssignedDriverName(dName);
         } catch (Exception ignored) {}
         try {
             String dPhone = rs.getString("assigned_driver_phone");
             if (dPhone != null) r.setAssignedDriverPhone(dPhone);
+        } catch (Exception ignored) {}
+        try {
+            String dSt = rs.getString("assigned_driver_status");
+            if (dSt != null) r.setAssignedDriverStatus(dSt);
+        } catch (Exception ignored) {}
+        try {
+            r.setStartLat(rs.getBigDecimal("start_latitude"));
+            r.setStartLon(rs.getBigDecimal("start_longitude"));
+            r.setDestLat(rs.getBigDecimal("destination_latitude"));
+            r.setDestLon(rs.getBigDecimal("destination_longitude"));
         } catch (Exception ignored) {}
         r.setDescription(rs.getString("description"));
         r.setTotalDistanceKm(rs.getBigDecimal("total_distance_km"));
@@ -86,8 +104,11 @@ public class RouteDao {
         SELECT r.*,
                b.bus_number AS assigned_bus_number,
                b.bus_name AS assigned_bus_name,
+               b.capacity AS assigned_bus_capacity,
+               b.status AS assigned_bus_status,
                u.full_name AS assigned_driver_name,
-               d.phone AS assigned_driver_phone
+               d.phone AS assigned_driver_phone,
+               d.status AS assigned_driver_status
         FROM routes r
         LEFT JOIN buses b ON r.assigned_bus_id = b.id
         LEFT JOIN drivers d ON r.assigned_driver_id = d.id
@@ -102,6 +123,7 @@ public class RouteDao {
         s.setLatitude(rs.getBigDecimal("latitude"));
         s.setLongitude(rs.getBigDecimal("longitude"));
         s.setStopOrder(rs.getInt("stop_order"));
+        try { s.setScheduledTime(rs.getString("scheduled_time")); } catch (Exception ignored) {}
         if (rs.getTimestamp("created_at") != null) {
             s.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
         }
@@ -220,6 +242,20 @@ public class RouteDao {
         );
 
         syncRouteAssignments(id, assignedBusId, assignedDriverId);
+    }
+
+    public void updateRouteEndpointsCoordinates(int routeId, BigDecimal startLat, BigDecimal startLon,
+                                                BigDecimal destLat, BigDecimal destLon) {
+        if (routeId <= 0) return;
+        try {
+            jdbcTemplate.update(
+                "UPDATE routes SET start_latitude = COALESCE(?, start_latitude), start_longitude = COALESCE(?, start_longitude), "
+                        + "destination_latitude = COALESCE(?, destination_latitude), destination_longitude = COALESCE(?, destination_longitude) WHERE id = ?",
+                startLat, startLon, destLat, destLon, routeId
+            );
+        } catch (Exception ignored) {
+            // Safe fallback if endpoint coordinate columns haven't been seeded yet
+        }
     }
 
     public void syncRouteAssignments(int routeId, Integer busId, Integer driverId) {
@@ -539,12 +575,29 @@ public class RouteDao {
     }
 
     public void updateStop(int stopId, String stopName, BigDecimal lat, BigDecimal lon, Integer stopOrder) {
+        updateStop(stopId, stopName, lat, lon, stopOrder, null);
+    }
+
+    public void updateStop(int stopId, String stopName, BigDecimal lat, BigDecimal lon, Integer stopOrder, String scheduledTime) {
         BusStop existing = findStopById(stopId);
-        String sql = "UPDATE bus_stops SET stop_name = ?, latitude = ?, longitude = ?, stop_order = ? WHERE id = ?";
-        jdbcTemplate.update(sql, stopName, lat, lon, stopOrder, stopId);
+        try {
+            String sql = "UPDATE bus_stops SET stop_name = ?, latitude = ?, longitude = ?, stop_order = ?, scheduled_time = ? WHERE id = ?";
+            jdbcTemplate.update(sql, stopName, lat, lon, stopOrder,
+                    (scheduledTime != null && !scheduledTime.isBlank()) ? scheduledTime.trim() : null, stopId);
+        } catch (Exception e) {
+            String sql = "UPDATE bus_stops SET stop_name = ?, latitude = ?, longitude = ?, stop_order = ? WHERE id = ?";
+            jdbcTemplate.update(sql, stopName, lat, lon, stopOrder, stopId);
+        }
         if (existing != null && existing.getRouteId() != null) {
             updateOriginalRouteGeometry(existing.getRouteId(), null);
         }
+    }
+
+    public void updateStopScheduledTime(int stopId, String scheduledTime) {
+        try {
+            jdbcTemplate.update("UPDATE bus_stops SET scheduled_time = ? WHERE id = ?",
+                    (scheduledTime != null && !scheduledTime.isBlank()) ? scheduledTime.trim() : null, stopId);
+        } catch (Exception ignored) {}
     }
 
     public void deleteStop(int stopId) {

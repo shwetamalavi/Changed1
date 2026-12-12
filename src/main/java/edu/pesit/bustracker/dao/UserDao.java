@@ -135,6 +135,18 @@ public class UserDao {
             s.setGradeOrClass(rs.getString("grade_or_class"));
             s.setSection(rs.getString("section"));
         } catch (Exception ignored) {}
+        try {
+            s.setAssignedBusId(rs.getObject("assigned_bus_id", Integer.class));
+            s.setAssignedRouteId(rs.getObject("assigned_route_id", Integer.class));
+            s.setPickupStopId(rs.getObject("pickup_stop_id", Integer.class));
+            s.setDropStopId(rs.getObject("drop_stop_id", Integer.class));
+            s.setPickupTime(rs.getString("pickup_time"));
+            s.setDropTime(rs.getString("drop_time"));
+            s.setAssignedBusNumber(rs.getString("assigned_bus_number"));
+            s.setAssignedRouteName(rs.getString("assigned_route_name"));
+            s.setPickupStopName(rs.getString("pickup_stop_name"));
+            s.setDropStopName(rs.getString("drop_stop_name"));
+        } catch (Exception ignored) {}
         if (rs.getTimestamp("created_at") != null) {
             s.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
         }
@@ -227,13 +239,74 @@ public class UserDao {
     public List<Student> findStudentsForSchoolAndPu() {
         String sql = """
             SELECT s.id, s.user_id, s.roll_number, s.department, s.phone, s.created_at,
+                   s.category, s.grade_or_class, s.section,
+                   COALESCE(r.assigned_bus_id, s.assigned_bus_id) AS assigned_bus_id,
+                   s.assigned_route_id, s.pickup_stop_id, s.drop_stop_id, s.pickup_time, s.drop_time,
+                   b.bus_number AS assigned_bus_number,
+                   r.route_name AS assigned_route_name,
+                   ps.stop_name AS pickup_stop_name,
+                   ds.stop_name AS drop_stop_name,
                    u.username, u.full_name, u.email, u.is_active
             FROM students s
             JOIN users u ON s.user_id = u.id
+            LEFT JOIN routes r ON s.assigned_route_id = r.id
+            LEFT JOIN buses b ON COALESCE(r.assigned_bus_id, s.assigned_bus_id) = b.id
+            LEFT JOIN bus_stops ps ON s.pickup_stop_id = ps.id
+            LEFT JOIN bus_stops ds ON s.drop_stop_id = ds.id
             WHERE s.category IN ('school', 'pu')
             ORDER BY s.created_at DESC
         """;
         return jdbcTemplate.query(sql, studentRowMapper);
+    }
+
+    public Student findStudentById(int studentId) {
+        String sql = """
+            SELECT s.id, s.user_id, s.roll_number, s.department, s.phone, s.created_at,
+                   s.category, s.grade_or_class, s.section,
+                   COALESCE(r.assigned_bus_id, s.assigned_bus_id) AS assigned_bus_id,
+                   s.assigned_route_id, s.pickup_stop_id, s.drop_stop_id, s.pickup_time, s.drop_time,
+                   b.bus_number AS assigned_bus_number,
+                   r.route_name AS assigned_route_name,
+                   ps.stop_name AS pickup_stop_name,
+                   ds.stop_name AS drop_stop_name,
+                   u.username, u.full_name, u.email, u.is_active
+            FROM students s
+            JOIN users u ON s.user_id = u.id
+            LEFT JOIN routes r ON s.assigned_route_id = r.id
+            LEFT JOIN buses b ON COALESCE(r.assigned_bus_id, s.assigned_bus_id) = b.id
+            LEFT JOIN bus_stops ps ON s.pickup_stop_id = ps.id
+            LEFT JOIN bus_stops ds ON s.drop_stop_id = ds.id
+            WHERE s.id = ?
+        """;
+        try {
+            return jdbcTemplate.queryForObject(sql, studentRowMapper, studentId);
+        } catch (EmptyResultDataAccessException e) {
+            return null;
+        }
+    }
+
+    @Transactional
+    public void updateStudentTransitAssignment(int studentId, Integer busId, Integer routeId,
+                                               Integer pickupStopId, Integer dropStopId,
+                                               String pickupTime, String dropTime) {
+        jdbcTemplate.update("""
+            UPDATE students
+            SET assigned_bus_id = ?, assigned_route_id = ?,
+                pickup_stop_id = ?, drop_stop_id = ?,
+                pickup_time = ?, drop_time = ?
+            WHERE id = ?
+        """, busId, routeId, pickupStopId, dropStopId, pickupTime, dropTime, studentId);
+
+        jdbcTemplate.update("""
+            UPDATE parent_student_map
+            SET assigned_bus_id = COALESCE(?, assigned_bus_id),
+                assigned_route_id = COALESCE(?, assigned_route_id),
+                pickup_stop_id = ?,
+                drop_stop_id = ?,
+                pickup_time = ?,
+                drop_time = ?
+            WHERE student_id = ?
+        """, busId, routeId, pickupStopId, dropStopId, pickupTime, dropTime, studentId);
     }
 
     public void updateSchoolPuStudent(int studentId, String fullName, String email, String rollNumber,

@@ -8,8 +8,12 @@ public class Driver {
     private String licenseNumber;
     private String phone;
     private Integer experienceYears;
-    private String status; // available, on_trip, inactive
+    private String status; // available, on_trip, inactive, on_leave
+    private String category = "college"; // college, school, pu
     private LocalDateTime createdAt;
+
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
 
     // Joined user details
     private String username;

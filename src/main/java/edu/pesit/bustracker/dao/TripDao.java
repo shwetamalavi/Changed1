@@ -209,6 +209,81 @@ public class TripDao {
         }
     }
 
+    @Transactional
+    public void closeTripForBreakdown(int tripId, String reasonNote) {
+        Integer driverId = null;
+        try {
+            driverId = jdbcTemplate.queryForObject("SELECT driver_id FROM trips WHERE id = ?", Integer.class, tripId);
+        } catch (Exception ignored) {}
+
+        String notePart = (reasonNote != null && !reasonNote.isBlank())
+                ? "Breakdown: " + reasonNote.trim()
+                : "Closed due to mid-trip breakdown";
+
+        jdbcTemplate.update("""
+            UPDATE trips
+            SET status = 'completed',
+                end_time = CURRENT_TIMESTAMP,
+                broadcaster_session_id = NULL,
+                notes = CASE
+                    WHEN notes IS NULL OR TRIM(notes) = '' THEN ?
+                    ELSE CONCAT(notes, ' | ', ?)
+                END
+            WHERE id = ? AND status = 'active'
+        """, notePart, notePart, tripId);
+
+        if (driverId != null) {
+            jdbcTemplate.update("UPDATE drivers SET status = 'available' WHERE id = ? AND status = 'on_trip'", driverId);
+        }
+    }
+
+    public List<Trip> findActiveTripsForSchoolAndPu() {
+        String sql = """
+            SELECT t.*, b.bus_number, b.bus_name, u.full_name AS driver_name, d.phone AS driver_phone,
+                   r.route_name, r.source, r.destination
+            FROM trips t
+            JOIN buses b ON t.bus_id = b.id
+            JOIN drivers d ON t.driver_id = d.id
+            JOIN users u ON d.user_id = u.id
+            JOIN routes r ON t.route_id = r.id
+            WHERE t.status = 'active' AND (r.category IN ('school', 'pu') OR b.category IN ('school', 'pu'))
+            ORDER BY t.start_time DESC
+        """;
+        return jdbcTemplate.query(sql, tripRowMapper);
+    }
+
+    public List<Trip> findTripHistoryForSchoolAndPu(int limit) {
+        String sql = """
+            SELECT t.*, b.bus_number, b.bus_name, u.full_name AS driver_name, d.phone AS driver_phone,
+                   r.route_name, r.source, r.destination
+            FROM trips t
+            JOIN buses b ON t.bus_id = b.id
+            JOIN drivers d ON t.driver_id = d.id
+            JOIN users u ON d.user_id = u.id
+            JOIN routes r ON t.route_id = r.id
+            WHERE r.category IN ('school', 'pu') OR b.category IN ('school', 'pu')
+            ORDER BY t.start_time DESC
+            LIMIT ?
+        """;
+        return jdbcTemplate.query(sql, tripRowMapper, limit);
+    }
+
+    public List<Trip> findTodaysTripsForSchoolAndPu() {
+        String sql = """
+            SELECT t.*, b.bus_number, b.bus_name, u.full_name AS driver_name, d.phone AS driver_phone,
+                   r.route_name, r.source, r.destination
+            FROM trips t
+            JOIN buses b ON t.bus_id = b.id
+            JOIN drivers d ON t.driver_id = d.id
+            JOIN users u ON d.user_id = u.id
+            JOIN routes r ON t.route_id = r.id
+            WHERE DATE(t.start_time) = CURDATE()
+              AND (r.category IN ('school', 'pu') OR b.category IN ('school', 'pu'))
+            ORDER BY t.start_time DESC
+        """;
+        return jdbcTemplate.query(sql, tripRowMapper);
+    }
+
     public int countActiveTrips() {
         Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM trips WHERE status = 'active'", Integer.class);
         return count != null ? count : 0;

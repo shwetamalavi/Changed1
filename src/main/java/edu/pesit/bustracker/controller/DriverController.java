@@ -3,6 +3,7 @@ package edu.pesit.bustracker.controller;
 import edu.pesit.bustracker.dao.BusDao;
 import edu.pesit.bustracker.dao.DriverDao;
 import edu.pesit.bustracker.dao.LocationDao;
+import edu.pesit.bustracker.dao.RouteAssignmentDao;
 import edu.pesit.bustracker.dao.RouteDao;
 import edu.pesit.bustracker.dao.TripDao;
 import edu.pesit.bustracker.model.Bus;
@@ -36,17 +37,20 @@ public class DriverController {
     private final RouteDao routeDao;
     private final TripDao tripDao;
     private final LocationDao locationDao;
+    private final RouteAssignmentDao routeAssignmentDao;
     private final LiveLocationStreamService liveLocationStreamService;
     private final DynamicRoutingService dynamicRoutingService;
 
     public DriverController(DriverDao driverDao, BusDao busDao, RouteDao routeDao, TripDao tripDao,
-            LocationDao locationDao, LiveLocationStreamService liveLocationStreamService,
+            LocationDao locationDao, RouteAssignmentDao routeAssignmentDao,
+            LiveLocationStreamService liveLocationStreamService,
             DynamicRoutingService dynamicRoutingService) {
         this.driverDao = driverDao;
         this.busDao = busDao;
         this.routeDao = routeDao;
         this.tripDao = tripDao;
         this.locationDao = locationDao;
+        this.routeAssignmentDao = routeAssignmentDao;
         this.liveLocationStreamService = liveLocationStreamService;
         this.dynamicRoutingService = dynamicRoutingService;
     }
@@ -62,6 +66,7 @@ public class DriverController {
             return "redirect:/login";
         }
 
+        routeAssignmentDao.processExpiredTemporaryReplacements();
         Driver driver = driverDao.findByUserId(userId);
         if (driver == null) {
             redirectAttributes.addFlashAttribute("error", "Driver profile not found.");
@@ -157,12 +162,28 @@ public class DriverController {
             return ResponseEntity.badRequest().body(resp);
         }
 
+        routeAssignmentDao.processExpiredTemporaryReplacements();
+        Driver refreshedDriver = driverDao.findById(driver.getId());
+        if (refreshedDriver != null) driver = refreshedDriver;
+
         try {
             Bus bus = busDao.findById(busId);
             Route route = routeDao.findById(routeId);
             if (bus == null || route == null) {
                 resp.put("success", false);
                 resp.put("error", "Selected bus or route does not exist.");
+                return ResponseEntity.badRequest().body(resp);
+            }
+            if (!RouteAssignmentDao.isBusAvailableForAssignment(bus.getStatus())) {
+                resp.put("success", false);
+                resp.put("error", "Cannot start trip: Bus " + bus.getBusNumber() + " is marked " + bus.getStatus() + ".");
+                return ResponseEntity.status(403).body(resp);
+            }
+            if (!RouteAssignmentDao.isDriverAvailableForAssignment(driver.getStatus())) {
+                resp.put("success", false);
+                resp.put("error", "Cannot start trip: Your driver status is '" + driver.getStatus() + "'.");
+                return ResponseEntity.status(403).body(resp);
+            }
                 return ResponseEntity.badRequest().body(resp);
             }
             if (driver.getAssignedBusId() == null || driver.getAssignedRouteId() == null) {

@@ -1002,11 +1002,10 @@ public class ApiController {
     }
 
     // =========================================================================
-    // STUDENT GOOGLE MAPS-LIKE DESTINATION SEARCH & DYNAMIC ROUTE ENDPOINTS
+    // STUDENT & ADMIN GOOGLE MAPS-LIKE DESTINATION SEARCH & DYNAMIC ROUTE ENDPOINTS
     // =========================================================================
 
-    @GetMapping("/student/places/autocomplete")
-    public ResponseEntity<Map<String, Object>> studentPlaceAutocomplete(@RequestParam("q") String query) {
+    private ResponseEntity<Map<String, Object>> buildPlaceAutocompleteResponse(String query) {
         Map<String, Object> resp = new HashMap<>();
         String q = query != null ? query.trim() : "";
         if (q.length() < 2) {
@@ -1106,6 +1105,19 @@ public class ApiController {
         resp.put("bus_stops", busStops);
         resp.put("predictions", generalPlaces);
         return ResponseEntity.ok(resp);
+    }
+
+    @GetMapping("/student/places/autocomplete")
+    public ResponseEntity<Map<String, Object>> studentPlaceAutocomplete(@RequestParam("q") String query) {
+        return buildPlaceAutocompleteResponse(query);
+    }
+
+    @GetMapping("/admin/places/autocomplete")
+    public ResponseEntity<Map<String, Object>> adminPlaceAutocomplete(@RequestParam("q") String query, HttpSession session) {
+        if (adminAuthService.requireActiveAdmin(session) == null) {
+            return ResponseEntity.status(403).body(Map.of("success", false, "error", "Access denied: Active Admin authorization required."));
+        }
+        return buildPlaceAutocompleteResponse(query);
     }
 
     @GetMapping("/student/directions")
@@ -1486,8 +1498,7 @@ public class ApiController {
         return prev[b.length()];
     }
 
-    @GetMapping("/student/places/details")
-    public ResponseEntity<Map<String, Object>> studentPlaceDetails(@RequestParam("place_id") String placeId) {
+    private ResponseEntity<Map<String, Object>> buildPlaceDetailsResponse(String placeId) {
         Map<String, Object> details = googleMapsService.getPlaceCoordinates(placeId);
         if (details == null) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Unable to resolve coordinates for destination."));
@@ -1495,6 +1506,19 @@ public class ApiController {
         Map<String, Object> out = new HashMap<>(details);
         out.put("success", true);
         return ResponseEntity.ok(out);
+    }
+
+    @GetMapping("/student/places/details")
+    public ResponseEntity<Map<String, Object>> studentPlaceDetails(@RequestParam("place_id") String placeId) {
+        return buildPlaceDetailsResponse(placeId);
+    }
+
+    @GetMapping("/admin/places/details")
+    public ResponseEntity<Map<String, Object>> adminPlaceDetails(@RequestParam("place_id") String placeId, HttpSession session) {
+        if (adminAuthService.requireActiveAdmin(session) == null) {
+            return ResponseEntity.status(403).body(Map.of("success", false, "error", "Access denied: Active Admin authorization required."));
+        }
+        return buildPlaceDetailsResponse(placeId);
     }
 
     @GetMapping("/student/routes/dynamic")

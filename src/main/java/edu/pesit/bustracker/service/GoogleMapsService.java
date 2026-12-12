@@ -55,7 +55,15 @@ public class GoogleMapsService {
     }
 
     public boolean isGoogleApiConfigured() {
-        return apiKey != null && !apiKey.trim().isEmpty();
+        if (apiKey == null) return false;
+        String k = apiKey.trim();
+        String lower = k.toLowerCase(Locale.ROOT);
+        return !k.isEmpty()
+                && !k.startsWith("YOUR_")
+                && !k.startsWith("<")
+                && !lower.contains("placeholder")
+                && !lower.contains("replace")
+                && k.length() >= 15;
     }
 
     public String getApiKey() {
@@ -123,7 +131,9 @@ public class GoogleMapsService {
     }
 
     /**
-     * Searches any destination with Google Places API (New) when configured, or live Nominatim/Photon places search.
+     * Searches any place/destination with Google Places API (New) when configured,
+     * or live Photon (Komoot) places search biased toward Shivamogga & Karnataka.
+     * Public Nominatim is never called for type-ahead autocomplete.
      */
     public Map<String, Object> autocompletePlacesWithStatus(String query) {
         Map<String, Object> out = new LinkedHashMap<>();
@@ -207,42 +217,109 @@ public class GoogleMapsService {
             }
         }
 
-        // OpenStreetMap Nominatim + ArcGIS Suggest for fast, Google Maps-style prefix autocomplete
+        // Photon (OpenStreetMap-backed type-ahead search) biased to Shivamogga/Karnataka
+        List<Map<String, Object>> photonItems = fetchPhotonPlaces(trimmed);
+        boolean photonOk = photonItems != null;
         List<Map<String, Object>> combined = new ArrayList<>();
-        List<Map<String, Object>> arcgisItems = fetchArcGisSuggestions(trimmed);
-        boolean arcgisOk = arcgisItems != null;
-        if (arcgisItems != null) {
-            combined.addAll(arcgisItems);
-        }
-
-        Map<String, Object> osmResp = reverseGeocodingService.searchPlacesWithStatus(trimmed);
-        boolean osmOk = Boolean.TRUE.equals(osmResp.get("geocoding_available"));
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> osmPlaces = (List<Map<String, Object>>) osmResp.get("places");
-        if (osmPlaces != null) {
-            for (Map<String, Object> p : osmPlaces) {
-                Map<String, Object> entry = new LinkedHashMap<>();
-                String name = p.get("stop_name") != null ? p.get("stop_name").toString() : trimmed;
-                String sub = p.get("subtitle") != null ? p.get("subtitle").toString() : "India";
-                String fmt = p.get("formatted_address") != null ? p.get("formatted_address").toString() : (name + ", " + sub);
-                entry.put("place_id", "osm:" + p.get("latitude") + "," + p.get("longitude"));
-                entry.put("name", name);
-                entry.put("subtitle", sub);
-                entry.put("formatted_address", fmt);
-                entry.put("description", fmt);
-                entry.put("category", p.get("category") != null ? p.get("category") : classifyTextCategory("", name));
-                entry.put("icon_type", p.get("icon_type") != null ? p.get("icon_type") : classifyTextIcon("", name));
-                entry.put("latitude", p.get("latitude"));
-                entry.put("longitude", p.get("longitude"));
-                entry.put("source", p.get("source") != null ? p.get("source") : "nominatim");
-                combined.add(entry);
-            }
+        if (photonItems != null) {
+            combined.addAll(photonItems);
         }
 
         List<Map<String, Object>> ranked = rankAndDeduplicatePlaces(trimmed, combined);
         out.put("predictions", ranked);
-        out.put("geocoding_available", arcgisOk || osmOk);
+        out.put("geocoding_available", photonOk);
         return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> fetchPhotonPlaces(String trimmed) {
+        String key = "photon:" + trimmed.toLowerCase(Locale.ROOT);
+        long now = System.currentTimeMillis();
+        CachedSuggestion cached = suggestCache.get(key);
+        if (cached != null && now < cached.expiresAtMs) {
+            return cached.items;
+        }
+        try {
+            String encoded = URLEncoder.encode(trimmed, StandardCharsets.UTF_8);
+            String url = "https://photon.komoot.io/api/"
+                    + "?q=" + encoded
+                    + "&lat=13.9299&lon=75.5681&lang=en&limit=10";
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofMillis(3800))
+                    .header("User-Agent", "TRANSITX-BusTracker/1.0 (https://transitx.shwetamalavi26.workers.dev)")
+                    .header("Accept", "application/json")
+                    .GET()
+                    .build();
+            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() != 200 || resp.body() == null) {
+                return null;
+            }
+            Map<String, Object> parsed = jsonParser.parseMap(resp.body());
+            Object featObj = parsed.get("features");
+            if (!(featObj instanceof List<?> features)) {
+                return List.of();
+            }
+
+            List<Map<String, Object>> items = new ArrayList<>();
+            for (Object fObj : features) {
+                if (!(fObj instanceof Map<?, ?> fMap)) continue;
+                Object geomObj = fMap.get("geometry");
+                Object propsObj = fMap.get("properties");
+                if (!(geomObj instanceof Map<?, ?> geomMap) || !(propsObj instanceof Map<?, ?> props)) continue;
+                Object coordsObj = geomMap.get("coordinates");
+                if (!(coordsObj instanceof List<?> coords) || coords.size() < 2) continue;
+                if (!(coords.get(0) instanceof Number lonN) || !(coords.get(1) instanceof Number latN)) continue;
+
+                double lat = latN.doubleValue();
+                double lon = lonN.doubleValue();
+                String name = props.get("name") != null ? props.get("name").toString().trim() : "";
+                String street = props.get("street") != null ? props.get("street").toString().trim() : "";
+                String locality = props.get("locality") != null ? props.get("locality").toString().trim()
+                        : (props.get("district") != null ? props.get("district").toString().trim() : "");
+                String city = props.get("city") != null ? props.get("city").toString().trim() : "";
+                String county = props.get("county") != null ? props.get("county").toString().trim() : "";
+                String stateName = props.get("state") != null ? props.get("state").toString().trim() : "";
+                String country = props.get("country") != null ? props.get("country").toString().trim() : "";
+                String postcode = props.get("postcode") != null ? props.get("postcode").toString().trim() : "";
+                String osmKey = props.get("osm_key") != null ? props.get("osm_key").toString() : "";
+                String osmVal = props.get("osm_value") != null ? props.get("osm_value").toString() : "";
+
+                if (name.isEmpty()) {
+                    name = !street.isEmpty() ? street : (!locality.isEmpty() ? locality : (!city.isEmpty() ? city : trimmed));
+                }
+
+                List<String> subParts = new ArrayList<>();
+                for (String part : new String[]{street, locality, city, county, stateName, postcode, country}) {
+                    if (part != null && !part.isBlank() && !part.equalsIgnoreCase(name) && !subParts.contains(part)) {
+                        subParts.add(part);
+                    }
+                }
+                String subtitle = subParts.isEmpty() ? "India" : String.join(", ", subParts);
+                String formatted = subParts.isEmpty() ? name : (name + ", " + subtitle);
+                String hint = (osmKey + " " + osmVal + " " + subtitle).trim();
+
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("place_id", String.format(Locale.US, "photon:%.6f,%.6f", lat, lon));
+                entry.put("name", name);
+                entry.put("subtitle", subtitle);
+                entry.put("formatted_address", formatted);
+                entry.put("description", formatted);
+                entry.put("category", classifyTextCategory(hint, name));
+                entry.put("icon_type", classifyTextIcon(hint, name));
+                entry.put("latitude", lat);
+                entry.put("longitude", lon);
+                entry.put("source", "photon");
+                items.add(entry);
+            }
+
+            if (suggestCache.size() >= 300) suggestCache.clear();
+            suggestCache.put(key, new CachedSuggestion(items, now + 5 * 60 * 1000L));
+            return items;
+        } catch (Exception e) {
+            System.err.println("[PhotonPlaces notice]: " + e.getMessage());
+            return null;
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -412,13 +489,14 @@ public class GoogleMapsService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> getPlaceCoordinates(String placeId) {
         if (placeId == null || placeId.isBlank()) return null;
-        if (placeId.startsWith("osm:")) {
-            String[] parts = placeId.substring(4).split(",");
+        if (placeId.startsWith("osm:") || placeId.startsWith("photon:")) {
+            String rawCoords = placeId.substring(placeId.indexOf(':') + 1);
+            String[] parts = rawCoords.split(",");
             if (parts.length == 2) {
                 return Map.of(
                         "latitude", Double.parseDouble(parts[0].trim()),
                         "longitude", Double.parseDouble(parts[1].trim()),
-                        "source", "osm"
+                        "source", placeId.startsWith("photon:") ? "photon" : "osm"
                 );
             }
         }

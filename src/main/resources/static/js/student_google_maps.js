@@ -25,6 +25,17 @@
         isFollowingBus: true,
         lastAppliedBusTripKey: null,
         lastAppliedUpdatedAtMs: 0,
+        busRouteLine: null,
+        busRouteOutlineLine: null,
+        nextStopSegmentLine: null,
+        nextStopOutlineLine: null,
+        nextStopCoords: null,
+        baseTileLayer: null,
+        mapType: 'default',
+        routeStopMarkers: [],
+        routeStopsData: [],
+        routeNextStopId: null,
+        routePolyCoords: null,
         nearbyBusMarkers: [],
         nearbyBusMarkerMap: new Map(),
         fleetMarkers: new Map(),
@@ -121,9 +132,89 @@
     // ------------------------------------------------------------------
     // 1. Initialize Interactive Map (Google Maps OR Leaflet)
     // ------------------------------------------------------------------
+    const PASTEL_GMAPS_STYLES = [
+        { elementType: 'geometry', stylers: [{ color: '#f6f4ee' }] },
+        { elementType: 'labels.text.fill', stylers: [{ color: '#334155' }] },
+        { elementType: 'labels.text.stroke', stylers: [{ color: '#ffffff' }] },
+        { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#cdeac9' }] },
+        { featureType: 'poi.school', elementType: 'geometry', stylers: [{ color: '#d7eed2' }] },
+        { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#f7c8c0' }] },
+        { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
+        { featureType: 'road.local', elementType: 'geometry', stylers: [{ color: '#fbfaf6' }] },
+        { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#cfe4f7' }] }
+    ];
+
+    const MAP_TYPE_STORAGE_KEY = 'transitx_student_map_type';
+
+    function normalizeMapType(typeName) {
+        const val = String(typeName || '').toLowerCase().trim();
+        return (val === 'satellite' || val === 'terrain') ? val : 'default';
+    }
+
+    function getSavedTransitMapType() {
+        try {
+            return normalizeMapType(window.localStorage ? window.localStorage.getItem(MAP_TYPE_STORAGE_KEY) : 'default');
+        } catch (e) {
+            return 'default';
+        }
+    }
+
+    function saveTransitMapType(typeName) {
+        try {
+            if (window.localStorage) {
+                window.localStorage.setItem(MAP_TYPE_STORAGE_KEY, normalizeMapType(typeName));
+            }
+        } catch (e) {}
+    }
+
+    function createTransitLeafletTileLayer(typeName) {
+        const norm = normalizeMapType(typeName);
+        if (norm === 'satellite') {
+            return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 18,
+                attribution: 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+            });
+        }
+        if (norm === 'terrain') {
+            return L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                subdomains: ['a', 'b', 'c'],
+                maxNativeZoom: 17,
+                maxZoom: 19,
+                attribution: 'Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)'
+            });
+        }
+        return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap contributors'
+        });
+    }
+
+    window.normalizeTransitMapType = normalizeMapType;
+    window.getSavedTransitMapType = getSavedTransitMapType;
+    window.saveTransitMapType = saveTransitMapType;
+    window.createTransitLeafletTileLayer = createTransitLeafletTileLayer;
+
+    function toGoogleMapTypeId(typeName) {
+        const norm = normalizeMapType(typeName);
+        if (norm === 'satellite') return 'satellite';
+        if (norm === 'terrain') return 'terrain';
+        return 'roadmap';
+    }
+
+    function applyMapTypeClassToEl(el, typeName) {
+        if (!el) return;
+        const norm = normalizeMapType(typeName);
+        el.classList.remove('tx-map-type-default', 'tx-map-type-satellite', 'tx-map-type-terrain');
+        el.classList.add(`tx-map-type-${norm}`);
+        el.setAttribute('data-map-type', norm);
+    }
+
     function initInteractiveMap() {
         const container = document.getElementById('studentInteractiveMap');
         if (!container || state.mapInstance) return;
+
+        state.mapType = getSavedTransitMapType();
+        applyMapTypeClassToEl(container, state.mapType);
 
         const hasGoogle = Boolean(window.google && window.google.maps && window.google.maps.Map);
         const engineBadge = document.getElementById('mapEngineModeBadge');
@@ -133,9 +224,12 @@
             state.mapInstance = new window.google.maps.Map(container, {
                 center: { lat: DEFAULT_CENTER.lat, lng: DEFAULT_CENTER.lon },
                 zoom: 12,
-                mapTypeControl: true,
+                zoomControl: false,
+                mapTypeControl: false,
                 streetViewControl: false,
-                fullscreenControl: false
+                fullscreenControl: false,
+                mapTypeId: toGoogleMapTypeId(state.mapType),
+                styles: state.mapType === 'default' ? PASTEL_GMAPS_STYLES : []
             });
             state.mapInstance.addListener('click', (evt) => {
                 if (!evt || !evt.latLng) return;
@@ -149,11 +243,8 @@
             if (engineBadge) engineBadge.innerText = 'Google Maps Live';
         } else if (typeof L !== 'undefined') {
             state.mode = 'leaflet';
-            const lMap = L.map(container, { zoomControl: true }).setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lon], 12);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '&copy; OpenStreetMap | TRANSITX Live Navigation'
-            }).addTo(lMap);
+            const lMap = L.map(container, { zoomControl: false, attributionControl: true }).setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lon], 12);
+            state.baseTileLayer = createTransitLeafletTileLayer(state.mapType).addTo(lMap);
 
             lMap.on('click', (evt) => {
                 if (!evt || !evt.latlng) return;
@@ -170,6 +261,9 @@
 
         if (state.startLocation) renderStartMarker();
         if (state.selectedDestination) renderDestinationMarker();
+        if (state.routePolyCoords || (state.routeStopsData && state.routeStopsData.length)) {
+            renderInteractiveRouteOverlay();
+        }
         if (state.lastBusGps) renderBusMarker();
     }
 
@@ -1726,14 +1820,18 @@
                     path: window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
                     scale: 6.5,
                     rotation: normalizedHeading,
-                    fillColor: '#dc2626',
+                    fillColor: '#1d4ed8',
                     fillOpacity: 1,
                     strokeColor: '#ffffff',
                     strokeWeight: 2
                 }
                 : {
-                    url: 'https://maps.google.com/mapfiles/ms/icons/bus.png',
-                    scaledSize: new window.google.maps.Size(36, 36)
+                    path: window.google.maps.SymbolPath.CIRCLE,
+                    scale: 11,
+                    fillColor: '#1d4ed8',
+                    fillOpacity: 1,
+                    strokeColor: '#ffffff',
+                    strokeWeight: 3
                 };
             if (!state.busMarker) {
                 state.busMarker = new window.google.maps.Marker({
@@ -1741,6 +1839,12 @@
                     map: state.mapInstance,
                     title,
                     icon: googleIcon,
+                    label: {
+                        text: '● Bus Live Location',
+                        color: '#0f172a',
+                        fontSize: '11px',
+                        fontWeight: '700'
+                    },
                     zIndex: 1000
                 });
             } else {
@@ -1777,18 +1881,27 @@
             if (!state.busMarker) {
                 const icon = L.divIcon({
                     className: 'custom-bus-div-icon',
-                    html: `<div class="train-map-marker-pin" id="interactiveBusMarkerBubble" style="background:#dc2626; position:relative;">
+                    html: `<div class="tx-live-bus-wrap" id="interactiveBusMarkerBubble">
+                        <div class="tx-bus-live-label">
+                            <span class="tx-bus-live-dot" id="interactiveBusLiveLabelDot"></span>
+                            <span>Bus Live Location</span>
+                        </div>
+                        <div class="tx-bus-halo"></div>
                         <span id="interactiveBusHeadingIndicator" style="display:none; position:absolute; inset:-6px; pointer-events:none; transition: transform 0.25s linear;">
-                            <span style="position:absolute; top:-7px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-bottom:10px solid #1d4ed8;"></span>
+                            <span style="position:absolute; top:-7px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-bottom:10px solid #0f2d6b;"></span>
                         </span>
-                        <i class="fa-solid fa-bus"></i>
+                        <div class="tx-bus-circle">
+                            <i class="fa-solid fa-bus"></i>
+                        </div>
                     </div>`,
-                    iconSize: [40, 40],
-                    iconAnchor: [20, 40],
-                    popupAnchor: [0, -38]
+                    iconSize: [44, 44],
+                    iconAnchor: [22, 22],
+                    popupAnchor: [0, -24]
                 });
                 state.busMarker = L.marker(startLl, { icon, zIndexOffset: 1000 }).addTo(state.mapInstance);
             }
+            const dotEl = document.getElementById('interactiveBusLiveLabelDot');
+            if (dotEl) dotEl.classList.toggle('is-weak', Boolean(b.isSignalWeak));
             if (!state.busAccuracyCircle) {
                 state.busAccuracyCircle = L.circle(startLl, {
                     radius: radiusMeters,
@@ -1805,6 +1918,311 @@
             bindBusLocationPopup(state.busMarker, b.latitude, b.longitude, makeTrackedBusHtml);
             animateInteractiveBusMarker(b.latitude, b.longitude, b.speed, b.heading);
         }
+    }
+
+    function buildInteractiveStopDivIcon(stop, isNext) {
+        const name = stop.stopName || stop.stop_name || 'Bus Stop';
+        if (isNext) {
+            return L.divIcon({
+                className: 'custom-stop-div-icon',
+                html: `<div class="tx-next-stop-wrap">
+                    <div class="tx-next-stop-callout">
+                        <div class="tx-next-stop-callout-name">${escapeHtmlSafe(name)}</div>
+                        <div class="tx-next-stop-callout-sub">(Next Stop)</div>
+                    </div>
+                    <div class="tx-next-stop-pin"></div>
+                </div>`,
+                iconSize: [28, 36],
+                iconAnchor: [14, 34],
+                popupAnchor: [0, -34]
+            });
+        }
+        return L.divIcon({
+            className: 'custom-stop-div-icon',
+            html: '<div class="tx-other-stop-pin"></div>',
+            iconSize: [14, 14],
+            iconAnchor: [7, 13],
+            popupAnchor: [0, -14]
+        });
+    }
+
+    function clearRouteOverlay() {
+        if (state.busRouteOutlineLine) {
+            if (state.mode === 'google') state.busRouteOutlineLine.setMap(null);
+            else if (state.mode === 'leaflet' && state.mapInstance) state.mapInstance.removeLayer(state.busRouteOutlineLine);
+            state.busRouteOutlineLine = null;
+        }
+        if (state.busRouteLine) {
+            if (state.mode === 'google') state.busRouteLine.setMap(null);
+            else if (state.mode === 'leaflet' && state.mapInstance) state.mapInstance.removeLayer(state.busRouteLine);
+            state.busRouteLine = null;
+        }
+        if (state.nextStopOutlineLine) {
+            if (state.mode === 'google') state.nextStopOutlineLine.setMap(null);
+            else if (state.mode === 'leaflet' && state.mapInstance) state.mapInstance.removeLayer(state.nextStopOutlineLine);
+            state.nextStopOutlineLine = null;
+        }
+        if (state.nextStopSegmentLine) {
+            if (state.mode === 'google') state.nextStopSegmentLine.setMap(null);
+            else if (state.mode === 'leaflet' && state.mapInstance) state.mapInstance.removeLayer(state.nextStopSegmentLine);
+            state.nextStopSegmentLine = null;
+        }
+        state.nextStopCoords = null;
+        if (Array.isArray(state.routeStopMarkers)) {
+            state.routeStopMarkers.forEach(m => {
+                if (state.mode === 'google') m.setMap(null);
+                else if (state.mode === 'leaflet' && state.mapInstance) state.mapInstance.removeLayer(m);
+            });
+        }
+        state.routeStopMarkers = [];
+        state.routeStopsData = [];
+        state.routePolyCoords = null;
+        state.routeNextStopId = null;
+    }
+
+    function renderInteractiveRouteOverlay() {
+        if (!state.mapInstance) return;
+        const stops = state.routeStopsData || [];
+        let polyCoords = state.routePolyCoords;
+        if ((!Array.isArray(polyCoords) || polyCoords.length < 2) && stops.length >= 2) {
+            polyCoords = stops
+                .map(s => [parseFloat(s.latitude), parseFloat(s.longitude)])
+                .filter(pt => Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
+        }
+
+        if (state.busRouteOutlineLine) {
+            if (state.mode === 'google') state.busRouteOutlineLine.setMap(null);
+            else if (state.mode === 'leaflet') state.mapInstance.removeLayer(state.busRouteOutlineLine);
+            state.busRouteOutlineLine = null;
+        }
+        if (state.busRouteLine) {
+            if (state.mode === 'google') state.busRouteLine.setMap(null);
+            else if (state.mode === 'leaflet') state.mapInstance.removeLayer(state.busRouteLine);
+            state.busRouteLine = null;
+        }
+
+        const isSatellite = state.mapType === 'satellite';
+        if (Array.isArray(polyCoords) && polyCoords.length >= 2) {
+            if (state.mode === 'google') {
+                const gPath = polyCoords.map(pt => ({ lat: Number(pt[0]), lng: Number(pt[1]) }));
+                if (isSatellite) {
+                    state.busRouteOutlineLine = new window.google.maps.Polyline({
+                        path: gPath,
+                        geodesic: true,
+                        strokeColor: '#ffffff',
+                        strokeOpacity: 0.95,
+                        strokeWeight: 8,
+                        zIndex: 1
+                    });
+                    state.busRouteOutlineLine.setMap(state.mapInstance);
+                }
+                state.busRouteLine = new window.google.maps.Polyline({
+                    path: gPath,
+                    geodesic: true,
+                    strokeColor: '#2563eb',
+                    strokeOpacity: 0.94,
+                    strokeWeight: 5,
+                    zIndex: 2
+                });
+                state.busRouteLine.setMap(state.mapInstance);
+            } else if (state.mode === 'leaflet' && typeof L !== 'undefined') {
+                const lPath = polyCoords.map(pt => [Number(pt[0]), Number(pt[1])]);
+                if (isSatellite) {
+                    state.busRouteOutlineLine = L.polyline(lPath, {
+                        color: '#ffffff',
+                        weight: 8.5,
+                        opacity: 0.95,
+                        lineCap: 'round',
+                        lineJoin: 'round'
+                    }).addTo(state.mapInstance);
+                }
+                state.busRouteLine = L.polyline(lPath, {
+                    color: '#2563eb',
+                    weight: 5,
+                    opacity: 0.94,
+                    lineCap: 'round',
+                    lineJoin: 'round'
+                }).addTo(state.mapInstance);
+            }
+        }
+
+        if (Array.isArray(state.routeStopMarkers)) {
+            state.routeStopMarkers.forEach(m => {
+                if (state.mode === 'google') m.setMap(null);
+                else if (state.mode === 'leaflet') state.mapInstance.removeLayer(m);
+            });
+            state.routeStopMarkers = [];
+        }
+
+        stops.forEach((stop, idx) => {
+            const lat = parseFloat(stop.latitude);
+            const lon = parseFloat(stop.longitude);
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+            const order = stop.displayOrder != null ? stop.displayOrder : (stop.stopOrder != null ? stop.stopOrder : (idx + 1));
+            const name = stop.stopName || stop.stop_name || 'Bus Stop';
+            const isNext = state.routeNextStopId != null && Number(stop.id) === Number(state.routeNextStopId);
+
+            if (state.mode === 'google') {
+                const gm = new window.google.maps.Marker({
+                    position: { lat, lng: lon },
+                    map: state.mapInstance,
+                    title: isNext ? `${name} (Next Stop)` : name,
+                    label: isNext ? { text: `${name} (Next Stop)`, color: '#0f172a', fontSize: '11px', fontWeight: '700' } : undefined,
+                    icon: {
+                        path: window.google.maps.SymbolPath.CIRCLE,
+                        scale: isNext ? 9 : 5,
+                        fillColor: isNext ? '#f97316' : '#94a3b8',
+                        fillOpacity: 1,
+                        strokeColor: '#ffffff',
+                        strokeWeight: 2
+                    },
+                    zIndex: isNext ? 800 : 100
+                });
+                gm.__stopData = stop;
+                gm.addListener('click', () => {
+                    if (typeof window.selectStopForEta === 'function') window.selectStopForEta(stop.id);
+                });
+                state.routeStopMarkers.push(gm);
+            } else if (state.mode === 'leaflet' && typeof L !== 'undefined') {
+                const lm = L.marker([lat, lon], {
+                    icon: buildInteractiveStopDivIcon(stop, isNext),
+                    zIndexOffset: isNext ? 800 : 100
+                }).addTo(state.mapInstance);
+                lm.__stopData = stop;
+                lm.bindTooltip(`#${order} ${name}`, { permanent: false, direction: 'top', offset: [0, -14] });
+                lm.on('click', () => {
+                    if (typeof window.selectStopForEta === 'function') window.selectStopForEta(stop.id);
+                });
+                state.routeStopMarkers.push(lm);
+            }
+        });
+    }
+
+    function setRouteOverlay(stops, routeCoords = null, nextStopId = null) {
+        if (Array.isArray(stops)) state.routeStopsData = stops;
+        if (Array.isArray(routeCoords) && routeCoords.length >= 2) state.routePolyCoords = routeCoords;
+        if (nextStopId !== undefined && nextStopId !== null) state.routeNextStopId = Number(nextStopId);
+        renderInteractiveRouteOverlay();
+    }
+
+    function setNextStopId(nextStopId) {
+        const norm = nextStopId != null ? Number(nextStopId) : null;
+        if (state.routeNextStopId === norm) return;
+        state.routeNextStopId = norm;
+        if (state.mode === 'leaflet' && typeof L !== 'undefined' && state.routeStopMarkers.length > 0) {
+            state.routeStopMarkers.forEach(m => {
+                if (!m || !m.__stopData) return;
+                const isNext = norm != null && Number(m.__stopData.id) === norm;
+                m.setIcon(buildInteractiveStopDivIcon(m.__stopData, isNext));
+                m.setZIndexOffset(isNext ? 800 : 100);
+            });
+        } else {
+            renderInteractiveRouteOverlay();
+        }
+    }
+
+    function setNextStopRoadSegment(coordsLatLon) {
+        state.nextStopCoords = Array.isArray(coordsLatLon) && coordsLatLon.length >= 2 ? coordsLatLon : null;
+        if (!state.mapInstance) return;
+        if (state.nextStopOutlineLine) {
+            if (state.mode === 'google') state.nextStopOutlineLine.setMap(null);
+            else if (state.mode === 'leaflet') state.mapInstance.removeLayer(state.nextStopOutlineLine);
+            state.nextStopOutlineLine = null;
+        }
+        if (state.nextStopSegmentLine) {
+            if (state.mode === 'google') state.nextStopSegmentLine.setMap(null);
+            else if (state.mode === 'leaflet') state.mapInstance.removeLayer(state.nextStopSegmentLine);
+            state.nextStopSegmentLine = null;
+        }
+        if (!Array.isArray(coordsLatLon) || coordsLatLon.length < 2) return;
+
+        const isSatellite = state.mapType === 'satellite';
+        if (state.mode === 'google') {
+            const gPath = coordsLatLon.map(pt => ({ lat: Number(pt[0]), lng: Number(pt[1]) }));
+            if (isSatellite) {
+                state.nextStopOutlineLine = new window.google.maps.Polyline({
+                    path: gPath,
+                    geodesic: true,
+                    strokeColor: '#ffffff',
+                    strokeOpacity: 0.9,
+                    strokeWeight: 7.5,
+                    zIndex: 3
+                });
+                state.nextStopOutlineLine.setMap(state.mapInstance);
+            }
+            state.nextStopSegmentLine = new window.google.maps.Polyline({
+                path: gPath,
+                geodesic: true,
+                strokeOpacity: 0,
+                zIndex: 4,
+                icons: [{
+                    icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.95, strokeColor: '#f97316', scale: 4 },
+                    offset: '0',
+                    repeat: '14px'
+                }]
+            });
+            state.nextStopSegmentLine.setMap(state.mapInstance);
+        } else if (state.mode === 'leaflet' && typeof L !== 'undefined') {
+            const lPath = coordsLatLon.map(pt => [Number(pt[0]), Number(pt[1])]);
+            if (isSatellite) {
+                state.nextStopOutlineLine = L.polyline(lPath, {
+                    color: '#ffffff',
+                    weight: 8,
+                    opacity: 0.92,
+                    lineCap: 'round',
+                    lineJoin: 'round'
+                }).addTo(state.mapInstance);
+            }
+            state.nextStopSegmentLine = L.polyline(lPath, {
+                color: '#f97316',
+                weight: 4.5,
+                opacity: 0.95,
+                dashArray: '8, 7',
+                lineCap: 'round',
+                lineJoin: 'round'
+            }).addTo(state.mapInstance);
+            if (state.nextStopSegmentLine.bringToFront) state.nextStopSegmentLine.bringToFront();
+        }
+    }
+
+    function setMapType(typeName) {
+        const norm = normalizeMapType(typeName);
+        state.mapType = norm;
+        const container = document.getElementById('studentInteractiveMap');
+        applyMapTypeClassToEl(container, norm);
+
+        if (!state.mapInstance) return;
+        if (state.mode === 'google') {
+            state.mapInstance.setMapTypeId(toGoogleMapTypeId(norm));
+            state.mapInstance.setOptions({ styles: norm === 'default' ? PASTEL_GMAPS_STYLES : [] });
+        } else if (state.mode === 'leaflet' && typeof L !== 'undefined') {
+            if (state.baseTileLayer && state.mapInstance.hasLayer(state.baseTileLayer)) {
+                state.mapInstance.removeLayer(state.baseTileLayer);
+            }
+            if (norm === 'satellite' && state.mapInstance.getZoom() > 18) {
+                state.mapInstance.setZoom(18);
+            }
+            state.baseTileLayer = createTransitLeafletTileLayer(norm).addTo(state.mapInstance);
+            if (typeof state.baseTileLayer.bringToBack === 'function') {
+                state.baseTileLayer.bringToBack();
+            }
+        }
+        renderInteractiveRouteOverlay();
+        if (state.nextStopCoords) {
+            setNextStopRoadSegment(state.nextStopCoords);
+        }
+    }
+
+    function zoomIn() {
+        if (!state.mapInstance) return;
+        if (state.mode === 'google') state.mapInstance.setZoom((state.mapInstance.getZoom() || 12) + 1);
+        else if (typeof state.mapInstance.zoomIn === 'function') state.mapInstance.zoomIn();
+    }
+
+    function zoomOut() {
+        if (!state.mapInstance) return;
+        if (state.mode === 'google') state.mapInstance.setZoom(Math.max(2, (state.mapInstance.getZoom() || 12) - 1));
+        else if (typeof state.mapInstance.zoomOut === 'function') state.mapInstance.zoomOut();
     }
 
     async function maybeRecalculateDynamicRoute(forceNow = false) {
@@ -1988,6 +2406,14 @@
         centerOnBus,
         setInteractiveFollowBus,
         updateSignalStatus,
+        setRouteOverlay,
+        setNextStopId,
+        setNextStopRoadSegment,
+        clearRouteOverlay,
+        setMapType,
+        getMapType: () => state.mapType,
+        zoomIn,
+        zoomOut,
         centerOnStudent: centerOnStartLocation,
         fitAllNavBounds,
         getStartLocation: () => state.startLocation,

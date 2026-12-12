@@ -248,6 +248,10 @@ public class AdminController {
                                       @RequestParam(value = "bus_id", required = false) Integer busId,
                                       @RequestParam("starting_point") String startingPoint,
                                       @RequestParam("destination") String destination,
+                                      @RequestParam(value = "start_lat", required = false) BigDecimal startLat,
+                                      @RequestParam(value = "start_lon", required = false) BigDecimal startLon,
+                                      @RequestParam(value = "dest_lat", required = false) BigDecimal destLat,
+                                      @RequestParam(value = "dest_lon", required = false) BigDecimal destLon,
                                       @RequestParam(value = "matched_route_id", required = false) Integer matchedRouteId,
                                       @RequestParam(value = "is_full_forward", defaultValue = "false") boolean isFullForward,
                                       @RequestParam(value = "return_tab", defaultValue = "drivers") String returnTab,
@@ -262,6 +266,13 @@ public class AdminController {
             String dest = destination != null ? destination.trim() : "";
             if (start.isBlank() || dest.isBlank()) {
                 redirectAttributes.addFlashAttribute("error", "Starting location and destination are required.");
+                return "redirect:/admin/dashboard?tab=" + targetTab;
+            }
+            boolean sameCoords = startLat != null && startLon != null && destLat != null && destLon != null
+                    && Math.abs(startLat.doubleValue() - destLat.doubleValue()) < 0.00015
+                    && Math.abs(startLon.doubleValue() - destLon.doubleValue()) < 0.00015;
+            if (start.equalsIgnoreCase(dest) || sameCoords) {
+                redirectAttributes.addFlashAttribute("error", "Start Location and Destination cannot be the same place.");
                 return "redirect:/admin/dashboard?tab=" + targetTab;
             }
 
@@ -341,8 +352,16 @@ public class AdminController {
                             );
                             loadedStopCount++;
                         }
+                    } else if (startLat != null && startLon != null && destLat != null && destLon != null) {
+                        routeDao.createStop(targetRouteId, start, startLat, startLon, 1);
+                        routeDao.createStop(targetRouteId, dest, destLat, destLon, 2);
+                        loadedStopCount = 2;
                     }
                 }
+            }
+
+            if (targetRouteId > 0) {
+                routeDao.updateRouteEndpointsCoordinates(targetRouteId, startLat, startLon, destLat, destLon);
             }
 
             redirectAttributes.addFlashAttribute("success",

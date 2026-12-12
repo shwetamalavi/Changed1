@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <link rel="stylesheet" href="/css/style.css?v=2">
+    <link rel="stylesheet" href="/css/style.css?v=80">
 
     <!-- Leaflet CSS for OpenStreetMap Admin Fleet Tracking -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
@@ -836,7 +836,7 @@
             <!-- TAB 3B: ASSIGN DRIVER TO ROUTE -->
             <!-- ==================================================== -->
             <section id="tab-assign-driver" class="admin-tab-content">
-                <div class="table-card mb-4">
+                <div class="table-card mb-4 tx-assign-card">
                     <div class="table-card-header">
                         <div>
                             <h3><i class="fa-solid fa-user-check text-primary"></i> Assign Driver</h3>
@@ -848,11 +848,15 @@
                             <input type="hidden" name="return_tab" value="assign-driver">
                             <input type="hidden" name="matched_route_id" id="panelAssignMatchedRouteId">
                             <input type="hidden" name="is_full_forward" id="panelAssignIsFullForward" value="false">
+                            <input type="hidden" name="start_lat" id="panelAssignStartLat">
+                            <input type="hidden" name="start_lon" id="panelAssignStartLon">
+                            <input type="hidden" name="dest_lat" id="panelAssignDestLat">
+                            <input type="hidden" name="dest_lon" id="panelAssignDestLon">
 
-                            <div class="row g-3 align-items-end">
+                            <div class="row g-3 align-items-end tx-assign-row">
                                 <!-- Driver Name -->
                                 <div class="col-md-3">
-                                    <label class="form-label fw-semibold text-navy small mb-1">
+                                    <label class="form-label fw-semibold text-navy small mb-1" for="panelAssignDriverId">
                                         <i class="fa-solid fa-user-tie text-primary me-1"></i> Driver Name *
                                     </label>
                                     <select name="driver_id" id="panelAssignDriverId" class="form-select rounded-3" required>
@@ -864,29 +868,41 @@
 
                                 <!-- Start Location -->
                                 <div class="col-md-3">
-                                    <label class="form-label fw-semibold text-navy small mb-1">
+                                    <label class="form-label fw-semibold text-navy small mb-1" for="panelAssignStartInput">
                                         <i class="fa-solid fa-circle-dot text-success me-1"></i> Start Location *
                                     </label>
-                                    <div class="autocomplete-wrapper">
-                                        <input type="text" name="starting_point" id="panelAssignStartInput" class="form-control rounded-3"
+                                    <div class="autocomplete-wrapper tx-ac-input-wrap">
+                                        <input type="text" name="starting_point" id="panelAssignStartInput" class="form-control rounded-3 tx-ac-input-with-clear"
                                                placeholder="Search start location..." autocomplete="off" required
+                                               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="panelAssignStartAutocompleteList"
                                                oninput="onPanelAssignEndpointInput('start', this.value)"
-                                               onfocus="onPanelAssignEndpointInput('start', this.value)">
-                                        <div id="panelAssignStartAutocompleteList" class="autocomplete-dropdown"></div>
+                                               onfocus="onPanelAssignEndpointFocus('start')"
+                                               onkeydown="onPanelAssignEndpointKeydown(event, 'start')">
+                                        <button type="button" id="panelAssignStartClearBtn" class="tx-ac-clear-btn" aria-label="Clear Start Location"
+                                                onclick="clearAdminAssignField('panel', 'start')">
+                                            <i class="fa-solid fa-xmark"></i>
+                                        </button>
+                                        <div id="panelAssignStartAutocompleteList" class="autocomplete-dropdown tx-admin-ac-dropdown" role="listbox"></div>
                                     </div>
                                 </div>
 
                                 <!-- Destination -->
                                 <div class="col-md-3">
-                                    <label class="form-label fw-semibold text-navy small mb-1">
+                                    <label class="form-label fw-semibold text-navy small mb-1" for="panelAssignDestInput">
                                         <i class="fa-solid fa-flag-checkered text-danger me-1"></i> Destination *
                                     </label>
-                                    <div class="autocomplete-wrapper">
-                                        <input type="text" name="destination" id="panelAssignDestInput" class="form-control rounded-3"
+                                    <div class="autocomplete-wrapper tx-ac-input-wrap">
+                                        <input type="text" name="destination" id="panelAssignDestInput" class="form-control rounded-3 tx-ac-input-with-clear"
                                                placeholder="Search destination..." autocomplete="off" required
+                                               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="panelAssignDestAutocompleteList"
                                                oninput="onPanelAssignEndpointInput('dest', this.value)"
-                                               onfocus="onPanelAssignEndpointInput('dest', this.value)">
-                                        <div id="panelAssignDestAutocompleteList" class="autocomplete-dropdown"></div>
+                                               onfocus="onPanelAssignEndpointFocus('dest')"
+                                               onkeydown="onPanelAssignEndpointKeydown(event, 'dest')">
+                                        <button type="button" id="panelAssignDestClearBtn" class="tx-ac-clear-btn" aria-label="Clear Destination"
+                                                onclick="clearAdminAssignField('panel', 'dest')">
+                                            <i class="fa-solid fa-xmark"></i>
+                                        </button>
+                                        <div id="panelAssignDestAutocompleteList" class="autocomplete-dropdown tx-admin-ac-dropdown" role="listbox"></div>
                                     </div>
                                 </div>
 
@@ -1999,30 +2015,46 @@
                     <input type="hidden" name="driver_id" id="assignRouteDriverId">
                     <input type="hidden" name="matched_route_id" id="assignMatchedRouteId">
                     <input type="hidden" name="is_full_forward" id="assignIsFullForward" value="false">
+                    <input type="hidden" name="start_lat" id="assignRouteStartLat">
+                    <input type="hidden" name="start_lon" id="assignRouteStartLon">
+                    <input type="hidden" name="dest_lat" id="assignRouteDestLat">
+                    <input type="hidden" name="dest_lon" id="assignRouteDestLon">
                     <div class="modal-body p-4">
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold text-navy small mb-1">
+                                <label class="form-label fw-semibold text-navy small mb-1" for="assignRouteStartInput">
                                     <i class="fa-solid fa-circle-dot text-success me-1"></i> Starting Location *
                                 </label>
-                                <div class="autocomplete-wrapper">
-                                    <input type="text" name="starting_point" id="assignRouteStartInput" class="form-control form-control-sm rounded-3"
-                                           placeholder="Search stored start stop..." autocomplete="off" required
+                                <div class="autocomplete-wrapper tx-ac-input-wrap">
+                                    <input type="text" name="starting_point" id="assignRouteStartInput" class="form-control form-control-sm rounded-3 tx-ac-input-with-clear"
+                                           placeholder="Search start location..." autocomplete="off" required
+                                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="assignStartAutocompleteList"
                                            oninput="onAssignEndpointInput('start', this.value)"
-                                           onfocus="onAssignEndpointInput('start', this.value)">
-                                    <div id="assignStartAutocompleteList" class="autocomplete-dropdown"></div>
+                                           onfocus="onAssignEndpointFocus('start')"
+                                           onkeydown="onAssignEndpointKeydown(event, 'start')">
+                                    <button type="button" id="assignRouteStartClearBtn" class="tx-ac-clear-btn" aria-label="Clear Starting Location"
+                                            onclick="clearAdminAssignField('modal', 'start')">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                    <div id="assignStartAutocompleteList" class="autocomplete-dropdown tx-admin-ac-dropdown" role="listbox"></div>
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold text-navy small mb-1">
+                                <label class="form-label fw-semibold text-navy small mb-1" for="assignRouteDestInput">
                                     <i class="fa-solid fa-flag-checkered text-danger me-1"></i> Destination *
                                 </label>
-                                <div class="autocomplete-wrapper">
-                                    <input type="text" name="destination" id="assignRouteDestInput" class="form-control form-control-sm rounded-3"
-                                           placeholder="Search stored destination..." autocomplete="off" required
+                                <div class="autocomplete-wrapper tx-ac-input-wrap">
+                                    <input type="text" name="destination" id="assignRouteDestInput" class="form-control form-control-sm rounded-3 tx-ac-input-with-clear"
+                                           placeholder="Search destination..." autocomplete="off" required
+                                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="assignDestAutocompleteList"
                                            oninput="onAssignEndpointInput('dest', this.value)"
-                                           onfocus="onAssignEndpointInput('dest', this.value)">
-                                    <div id="assignDestAutocompleteList" class="autocomplete-dropdown"></div>
+                                           onfocus="onAssignEndpointFocus('dest')"
+                                           onkeydown="onAssignEndpointKeydown(event, 'dest')">
+                                    <button type="button" id="assignRouteDestClearBtn" class="tx-ac-clear-btn" aria-label="Clear Destination"
+                                            onclick="clearAdminAssignField('modal', 'dest')">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                    <div id="assignDestAutocompleteList" class="autocomplete-dropdown tx-admin-ac-dropdown" role="listbox"></div>
                                 </div>
                             </div>
                         </div>
@@ -2837,6 +2869,10 @@
                 const el = document.getElementById(id);
                 if (el) el.classList.remove('show');
             });
+            ['panelAssignStartInput', 'panelAssignDestInput', 'assignRouteStartInput', 'assignRouteDestInput'].forEach(id => {
+                const inp = document.getElementById(id);
+                if (inp) inp.setAttribute('aria-expanded', 'false');
+            });
         }
 
         document.addEventListener('click', function(e) {
@@ -2940,14 +2976,6 @@
                 }));
         }
 
-        function formatNominatimTitle(item) {
-            if (item.name && item.name.trim()) return item.name.trim();
-            const a = item.address || {};
-            const cand = a.amenity || a.bus_station || a.neighbourhood || a.suburb || a.road || a.village || a.town || a.city;
-            if (cand && cand.trim()) return cand.trim();
-            return (item.display_name || 'Location').split(',')[0].trim();
-        }
-
         async function fetchNominatimSuggestions(query, slotKey) {
             const q = (query || '').trim();
             if (q.length < 2) return [];
@@ -2957,21 +2985,22 @@
             const controller = new AbortController();
             activeSearchAbort[slotKey] = controller;
             try {
-                const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&viewbox=74.0,18.5,78.6,11.5&countrycodes=in&q=${encodeURIComponent(q)}`;
+                const url = `/api/admin/places/autocomplete?q=${encodeURIComponent(q)}`;
                 const resp = await fetch(url, { signal: controller.signal });
                 if (!resp.ok) return [];
-                const rows = await resp.json();
-                if (!Array.isArray(rows)) return [];
+                const data = await resp.json();
+                const rows = Array.isArray(data.general_places) ? data.general_places : [];
                 return rows.map(r => ({
-                    name: formatNominatimTitle(r),
-                    lat: parseFloat(parseFloat(r.lat).toFixed(6)),
-                    lon: parseFloat(parseFloat(r.lon).toFixed(6)),
-                    subtitle: r.display_name || 'OpenStreetMap Place',
+                    name: r.name || q,
+                    lat: r.latitude != null ? parseFloat(parseFloat(r.latitude).toFixed(6)) : NaN,
+                    lon: r.longitude != null ? parseFloat(parseFloat(r.longitude).toFixed(6)) : NaN,
+                    subtitle: r.formatted_address || r.subtitle || 'Place',
+                    place_id: r.place_id || '',
                     isSaved: false
                 })).filter(r => !isNaN(r.lat) && !isNaN(r.lon));
             } catch (e) {
                 if (e.name !== 'AbortError') {
-                    console.warn('Nominatim search warning:', e);
+                    console.warn('Places search warning:', e);
                 }
                 return [];
             }
@@ -3733,6 +3762,10 @@
             document.getElementById('assignMatchedRouteId').value = '';
             document.getElementById('assignIsFullForward').value = 'false';
 
+            resetAssignSelectionSlot('modal', 'start', curStart);
+            resetAssignSelectionSlot('modal', 'dest', curDest);
+            updateAssignClearButtons('modal');
+
             resolvedAssignStops = [];
             if (curStart && curDest) {
                 resolveAndRenderDriverStops();
@@ -3748,6 +3781,12 @@
             modal: {
                 startInput: 'assignRouteStartInput',
                 destInput: 'assignRouteDestInput',
+                startLatInput: 'assignRouteStartLat',
+                startLonInput: 'assignRouteStartLon',
+                destLatInput: 'assignRouteDestLat',
+                destLonInput: 'assignRouteDestLon',
+                startClearBtn: 'assignRouteStartClearBtn',
+                destClearBtn: 'assignRouteDestClearBtn',
                 startDropdown: 'assignStartAutocompleteList',
                 destDropdown: 'assignDestAutocompleteList',
                 matchedRouteInput: 'assignMatchedRouteId',
@@ -3759,6 +3798,12 @@
             panel: {
                 startInput: 'panelAssignStartInput',
                 destInput: 'panelAssignDestInput',
+                startLatInput: 'panelAssignStartLat',
+                startLonInput: 'panelAssignStartLon',
+                destLatInput: 'panelAssignDestLat',
+                destLonInput: 'panelAssignDestLon',
+                startClearBtn: 'panelAssignStartClearBtn',
+                destClearBtn: 'panelAssignDestClearBtn',
                 startDropdown: 'panelAssignStartAutocompleteList',
                 destDropdown: 'panelAssignDestAutocompleteList',
                 matchedRouteInput: 'panelAssignMatchedRouteId',
@@ -3770,25 +3815,373 @@
         };
         let resolvedAssignByTarget = { modal: [], panel: [] };
         let assignTimersByTarget = {};
+        let assignRequestSeq = {};
+        let assignAbortControllers = {};
+        let assignHighlightIdx = {};
+        let assignOptionList = {};
+        let assignSelectionState = {};
+
+        function getAssignFieldRefs(targetKey, kind) {
+            const cfg = ASSIGN_TARGETS[targetKey];
+            const isStart = kind === 'start';
+            return {
+                cfg,
+                slotKey: `${targetKey}_${kind}`,
+                inputEl: document.getElementById(isStart ? cfg.startInput : cfg.destInput),
+                latEl: document.getElementById(isStart ? cfg.startLatInput : cfg.destLatInput),
+                lonEl: document.getElementById(isStart ? cfg.startLonInput : cfg.destLonInput),
+                clearBtnEl: document.getElementById(isStart ? cfg.startClearBtn : cfg.destClearBtn),
+                dropdownEl: document.getElementById(isStart ? cfg.startDropdown : cfg.destDropdown)
+            };
+        }
+
+        function updateAssignClearButtons(targetKey) {
+            ['start', 'dest'].forEach(kind => {
+                const { inputEl, clearBtnEl } = getAssignFieldRefs(targetKey, kind);
+                if (clearBtnEl && inputEl) {
+                    clearBtnEl.classList.toggle('is-visible', (inputEl.value || '').trim().length > 0);
+                }
+            });
+        }
+
+        function resetAssignSelectionSlot(targetKey, kind, prefillName = '') {
+            const { slotKey, latEl, lonEl } = getAssignFieldRefs(targetKey, kind);
+            let matchedStop = null;
+            if (prefillName && Array.isArray(catalogStopCache)) {
+                matchedStop = catalogStopCache.find(s => s.stopName.toLowerCase() === prefillName.trim().toLowerCase());
+            }
+            if (matchedStop && Number.isFinite(matchedStop.latitude) && Number.isFinite(matchedStop.longitude)) {
+                if (latEl) latEl.value = matchedStop.latitude.toFixed(6);
+                if (lonEl) lonEl.value = matchedStop.longitude.toFixed(6);
+                assignSelectionState[slotKey] = {
+                    selectedName: prefillName.trim(),
+                    lat: matchedStop.latitude,
+                    lon: matchedStop.longitude,
+                    placeId: 'catalog:prefill'
+                };
+            } else {
+                if (latEl) latEl.value = '';
+                if (lonEl) lonEl.value = '';
+                assignSelectionState[slotKey] = { selectedName: '', lat: null, lon: null, placeId: '' };
+            }
+        }
+
+        function closeAssignDropdown(targetKey, kind) {
+            const { inputEl, dropdownEl, slotKey } = getAssignFieldRefs(targetKey, kind);
+            if (dropdownEl) dropdownEl.classList.remove('show');
+            if (inputEl) {
+                inputEl.setAttribute('aria-expanded', 'false');
+                inputEl.removeAttribute('aria-activedescendant');
+            }
+            assignHighlightIdx[slotKey] = -1;
+        }
+
+        function getPlaceCategoryIcon(item) {
+            if (item.isSaved) return 'fa-bus-simple';
+            const t = (item.icon_type || '').toLowerCase();
+            if (t === 'bus_stop' || t === 'transit') return 'fa-bus';
+            if (t === 'education') return 'fa-graduation-cap';
+            if (t === 'road') return 'fa-road';
+            return 'fa-location-dot';
+        }
+
+        function renderAssignStatusDropdown(targetKey, kind, message, isError = false) {
+            const { inputEl, dropdownEl, slotKey } = getAssignFieldRefs(targetKey, kind);
+            if (!dropdownEl) return;
+            assignOptionList[slotKey] = [];
+            assignHighlightIdx[slotKey] = -1;
+            const iconHtml = isError
+                ? '<i class="fa-solid fa-triangle-exclamation"></i>'
+                : (/searching/i.test(message) ? '<i class="fa-solid fa-spinner fa-spin"></i>' : '<i class="fa-solid fa-magnifying-glass"></i>');
+            dropdownEl.innerHTML = `<div class="tx-ac-status-row ${isError ? 'is-error' : ''}">${iconHtml}<span>${escapeHtmlText(message)}</span></div>`;
+            dropdownEl.classList.add('show');
+            if (inputEl) inputEl.setAttribute('aria-expanded', 'true');
+        }
+
+        function renderGroupedAssignDropdown(targetKey, kind, savedStops, places, errorMsg = null) {
+            const { inputEl, dropdownEl, slotKey } = getAssignFieldRefs(targetKey, kind);
+            if (!dropdownEl) return;
+
+            const savedList = Array.isArray(savedStops) ? savedStops : [];
+            const placeList = Array.isArray(places) ? places : [];
+            const allOptions = [];
+            let html = '';
+
+            if (savedList.length > 0) {
+                html += `<div class="tx-ac-group-header">Saved bus stops</div>`;
+                savedList.forEach(item => {
+                    const idx = allOptions.length;
+                    allOptions.push(item);
+                    const optId = `${slotKey}_opt_${idx}`;
+                    const addrLine = item.subtitle || `${item.lat.toFixed(4)}, ${item.lon.toFixed(4)}`;
+                    html += `
+                        <div id="${optId}" class="tx-ac-option" role="option" aria-selected="false" data-opt-idx="${idx}">
+                            <span class="tx-ac-option-icon is-saved"><i class="fa-solid ${getPlaceCategoryIcon(item)}"></i></span>
+                            <div class="tx-ac-option-body">
+                                <div class="tx-ac-option-name">${escapeHtmlText(item.name)}</div>
+                                <div class="tx-ac-option-addr">${escapeHtmlText(addrLine)}</div>
+                            </div>
+                        </div>`;
+                });
+            }
+
+            if (placeList.length > 0) {
+                html += `<div class="tx-ac-group-header">Places</div>`;
+                placeList.forEach(item => {
+                    const idx = allOptions.length;
+                    allOptions.push(item);
+                    const optId = `${slotKey}_opt_${idx}`;
+                    const addrLine = item.formatted_address || item.subtitle || 'India';
+                    html += `
+                        <div id="${optId}" class="tx-ac-option" role="option" aria-selected="false" data-opt-idx="${idx}">
+                            <span class="tx-ac-option-icon is-place"><i class="fa-solid ${getPlaceCategoryIcon(item)}"></i></span>
+                            <div class="tx-ac-option-body">
+                                <div class="tx-ac-option-name">${escapeHtmlText(item.name)}</div>
+                                <div class="tx-ac-option-addr">${escapeHtmlText(addrLine)}</div>
+                            </div>
+                        </div>`;
+                });
+            }
+
+            if (errorMsg) {
+                html += `<div class="tx-ac-status-row is-error"><i class="fa-solid fa-triangle-exclamation"></i><span>${escapeHtmlText(errorMsg)}</span></div>`;
+            } else if (allOptions.length === 0) {
+                html = `<div class="tx-ac-status-row"><i class="fa-solid fa-circle-info"></i><span>No places found</span></div>`;
+            }
+
+            assignOptionList[slotKey] = allOptions;
+            assignHighlightIdx[slotKey] = -1;
+            dropdownEl.innerHTML = html;
+            dropdownEl.querySelectorAll('.tx-ac-option').forEach(rowEl => {
+                rowEl.addEventListener('mousedown', (evt) => {
+                    evt.preventDefault();
+                    const idx = parseInt(rowEl.getAttribute('data-opt-idx'), 10);
+                    const chosen = assignOptionList[slotKey] && assignOptionList[slotKey][idx];
+                    if (chosen) selectAssignSuggestion(targetKey, kind, chosen);
+                });
+            });
+            dropdownEl.classList.add('show');
+            if (inputEl) inputEl.setAttribute('aria-expanded', 'true');
+        }
+
+        async function selectAssignSuggestion(targetKey, kind, item) {
+            const { inputEl, latEl, lonEl, slotKey } = getAssignFieldRefs(targetKey, kind);
+            if (!inputEl || !item) return;
+
+            let resolvedLat = item.lat != null ? Number(item.lat) : (item.latitude != null ? Number(item.latitude) : NaN);
+            let resolvedLon = item.lon != null ? Number(item.lon) : (item.longitude != null ? Number(item.longitude) : NaN);
+            let chosenName = (item.name || '').trim();
+
+            if ((!Number.isFinite(resolvedLat) || !Number.isFinite(resolvedLon)) && item.place_id) {
+                renderAssignStatusDropdown(targetKey, kind, 'Resolving exact location coordinates...');
+                try {
+                    const resp = await fetch(`/api/admin/places/details?place_id=${encodeURIComponent(item.place_id)}`);
+                    if (resp.ok) {
+                        const d = await resp.json();
+                        if (d && d.success && d.latitude != null && d.longitude != null) {
+                            resolvedLat = Number(d.latitude);
+                            resolvedLon = Number(d.longitude);
+                            if (d.name && !chosenName) chosenName = String(d.name).trim();
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Admin place details error:', e);
+                }
+            }
+
+            if (!Number.isFinite(resolvedLat) || !Number.isFinite(resolvedLon)) {
+                renderAssignStatusDropdown(targetKey, kind, 'Could not resolve coordinates for this place. Please choose another result.', true);
+                return;
+            }
+
+            inputEl.value = chosenName;
+            if (latEl) latEl.value = resolvedLat.toFixed(6);
+            if (lonEl) lonEl.value = resolvedLon.toFixed(6);
+            assignSelectionState[slotKey] = {
+                selectedName: chosenName,
+                lat: resolvedLat,
+                lon: resolvedLon,
+                placeId: item.place_id || ''
+            };
+
+            updateAssignClearButtons(targetKey);
+            closeAssignDropdown(targetKey, kind);
+            resolveStopsForTarget(targetKey);
+        }
+
+        async function executeAssignSearch(targetKey, kind, rawQuery) {
+            const { slotKey } = getAssignFieldRefs(targetKey, kind);
+            const q = (rawQuery || '').trim();
+            const seq = (assignRequestSeq[slotKey] || 0) + 1;
+            assignRequestSeq[slotKey] = seq;
+
+            if (assignAbortControllers[slotKey]) {
+                try { assignAbortControllers[slotKey].abort(); } catch (e) {}
+            }
+            const controller = new AbortController();
+            assignAbortControllers[slotKey] = controller;
+
+            let savedStops = [];
+            try {
+                const catResp = await fetch(`/api/stops/catalog?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+                if (catResp.ok) {
+                    const catData = await catResp.json();
+                    if (catData && catData.success && Array.isArray(catData.stops)) {
+                        savedStops = catData.stops.slice(0, 8).map(s => ({
+                            name: (s.stop_name || s.stopName || '').trim(),
+                            lat: parseFloat(s.latitude),
+                            lon: parseFloat(s.longitude),
+                            subtitle: s.usage_count
+                                ? `Saved College Bus Stop · Used in ${s.usage_count} route stop(s)`
+                                : 'Saved College Bus Stop',
+                            place_id: `catalog:${s.id || ''}`,
+                            icon_type: 'bus_stop',
+                            isSaved: true
+                        })).filter(s => s.name && Number.isFinite(s.lat) && Number.isFinite(s.lon));
+                    }
+                }
+            } catch (e) {
+                if (e.name === 'AbortError') return;
+                const qLow = q.toLowerCase();
+                savedStops = catalogStopCache
+                    .filter(s => !qLow || s.stopName.toLowerCase().includes(qLow))
+                    .slice(0, 8)
+                    .map(s => ({
+                        name: s.stopName,
+                        lat: s.latitude,
+                        lon: s.longitude,
+                        subtitle: 'Saved College Bus Stop',
+                        place_id: 'catalog:cache',
+                        icon_type: 'bus_stop',
+                        isSaved: true
+                    }));
+            }
+
+            if (seq !== assignRequestSeq[slotKey]) return;
+
+            if (q.length < 2) {
+                renderGroupedAssignDropdown(targetKey, kind, savedStops, [], null);
+                return;
+            }
+
+            let places = [];
+            let placeError = null;
+            try {
+                const plResp = await fetch(`/api/admin/places/autocomplete?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+                if (plResp.ok) {
+                    const plData = await plResp.json();
+                    if (plData && plData.success) {
+                        const savedNames = new Set(savedStops.map(s => s.name.toLowerCase()));
+                        const rawPlaces = Array.isArray(plData.general_places) ? plData.general_places : [];
+                        places = rawPlaces
+                            .filter(p => p && p.name && !savedNames.has(String(p.name).trim().toLowerCase()))
+                            .map(p => ({
+                                name: String(p.name).trim(),
+                                lat: p.latitude != null ? Number(p.latitude) : null,
+                                lon: p.longitude != null ? Number(p.longitude) : null,
+                                formatted_address: p.formatted_address || p.subtitle || 'India',
+                                subtitle: p.subtitle || p.formatted_address || 'India',
+                                place_id: p.place_id || '',
+                                icon_type: p.icon_type || 'pin',
+                                isSaved: false
+                            }));
+                        if (plData.geocoding_available === false && places.length === 0 && savedStops.length === 0) {
+                            placeError = 'Live place search is currently unavailable. Try a saved bus stop or check your connection.';
+                        }
+                    } else {
+                        placeError = (plData && plData.error) || 'Failed to search places.';
+                    }
+                } else {
+                    placeError = `Place search failed (HTTP ${plResp.status}).`;
+                }
+            } catch (e) {
+                if (e.name === 'AbortError') return;
+                placeError = 'Network error while searching places. Showing saved bus stops only.';
+            }
+
+            if (seq !== assignRequestSeq[slotKey]) return;
+            renderGroupedAssignDropdown(targetKey, kind, savedStops, places, placeError);
+        }
+
+        function onAssignFocusFor(targetKey, kind) {
+            const { inputEl } = getAssignFieldRefs(targetKey, kind);
+            const q = (inputEl ? inputEl.value : '').trim();
+            if (q.length < 2) {
+                executeAssignSearch(targetKey, kind, q);
+            } else {
+                onAssignInputFor(targetKey, kind, q);
+            }
+        }
 
         function onAssignInputFor(targetKey, kind, value) {
-            const cfg = ASSIGN_TARGETS[targetKey];
-            const dropdownId = kind === 'start' ? cfg.startDropdown : cfg.destDropdown;
-            const inputId = kind === 'start' ? cfg.startInput : cfg.destInput;
-            const slotKey = `${targetKey}_${kind}`;
+            const { slotKey, latEl, lonEl } = getAssignFieldRefs(targetKey, kind);
             const q = (value || '').trim();
+            const sel = assignSelectionState[slotKey];
+
+            if (!sel || q !== sel.selectedName) {
+                if (latEl) latEl.value = '';
+                if (lonEl) lonEl.value = '';
+            }
+            updateAssignClearButtons(targetKey);
 
             clearTimeout(searchDebounceTimers[slotKey]);
-            searchDebounceTimers[slotKey] = setTimeout(async () => {
-                const dbItems = await fetchCatalogMatches(q);
-                renderAutocompleteDropdown(dropdownId, dbItems, item => {
-                    document.getElementById(inputId).value = item.name;
-                    resolveStopsForTarget(targetKey);
-                }, q);
-            }, q.length === 0 ? 40 : 180);
+            if (q.length >= 2) {
+                renderAssignStatusDropdown(targetKey, kind, 'Searching...');
+            }
+            searchDebounceTimers[slotKey] = setTimeout(() => {
+                executeAssignSearch(targetKey, kind, q);
+            }, q.length < 2 ? 40 : 300);
 
             clearTimeout(assignTimersByTarget[targetKey]);
             assignTimersByTarget[targetKey] = setTimeout(() => resolveStopsForTarget(targetKey), 360);
+        }
+
+        function onAssignKeydownFor(evt, targetKey, kind) {
+            const { inputEl, dropdownEl, slotKey } = getAssignFieldRefs(targetKey, kind);
+            const isOpen = dropdownEl && dropdownEl.classList.contains('show');
+            const options = assignOptionList[slotKey] || [];
+
+            if (evt.key === 'Escape') {
+                closeAssignDropdown(targetKey, kind);
+                return;
+            }
+            if (!isOpen || options.length === 0) return;
+
+            if (evt.key === 'ArrowDown' || evt.key === 'ArrowUp') {
+                evt.preventDefault();
+                let cur = typeof assignHighlightIdx[slotKey] === 'number' ? assignHighlightIdx[slotKey] : -1;
+                cur = evt.key === 'ArrowDown'
+                    ? (cur + 1) % options.length
+                    : (cur <= 0 ? options.length - 1 : cur - 1);
+                assignHighlightIdx[slotKey] = cur;
+                const rows = dropdownEl.querySelectorAll('.tx-ac-option');
+                rows.forEach((r, idx) => {
+                    const active = idx === cur;
+                    r.classList.toggle('is-highlighted', active);
+                    r.setAttribute('aria-selected', active ? 'true' : 'false');
+                    if (active) {
+                        r.scrollIntoView({ block: 'nearest' });
+                        if (inputEl) inputEl.setAttribute('aria-activedescendant', r.id);
+                    }
+                });
+            } else if (evt.key === 'Enter') {
+                const cur = typeof assignHighlightIdx[slotKey] === 'number' ? assignHighlightIdx[slotKey] : -1;
+                if (cur >= 0 && options[cur]) {
+                    evt.preventDefault();
+                    selectAssignSuggestion(targetKey, kind, options[cur]);
+                }
+            }
+        }
+
+        function clearAdminAssignField(targetKey, kind) {
+            const { inputEl, latEl, lonEl, slotKey } = getAssignFieldRefs(targetKey, kind);
+            if (inputEl) inputEl.value = '';
+            if (latEl) latEl.value = '';
+            if (lonEl) lonEl.value = '';
+            assignSelectionState[slotKey] = { selectedName: '', lat: null, lon: null, placeId: '' };
+            updateAssignClearButtons(targetKey);
+            resolveStopsForTarget(targetKey);
+            if (inputEl) inputEl.focus();
         }
 
         async function resolveStopsForTarget(targetKey) {
@@ -3853,13 +4246,17 @@
 
         function attachResolvedStopsToForm(targetKey, e) {
             const cfg = ASSIGN_TARGETS[targetKey];
-            const start = (document.getElementById(cfg.startInput).value || '').trim();
-            const dest = (document.getElementById(cfg.destInput).value || '').trim();
+            const startRefs = getAssignFieldRefs(targetKey, 'start');
+            const destRefs = getAssignFieldRefs(targetKey, 'dest');
+            const start = (startRefs.inputEl ? startRefs.inputEl.value : '').trim();
+            const dest = (destRefs.inputEl ? destRefs.inputEl.value : '').trim();
+
             if (!start || !dest) {
                 e.preventDefault();
-                alert('Please enter both Start Location and Destination.');
+                alert('Please select both Start Location and Destination from the suggestions.');
                 return false;
             }
+
             if (targetKey === 'panel') {
                 const drv = document.getElementById('panelAssignDriverId').value;
                 if (!drv) {
@@ -3868,6 +4265,43 @@
                     return false;
                 }
             }
+
+            const startSel = assignSelectionState[startRefs.slotKey];
+            const destSel = assignSelectionState[destRefs.slotKey];
+            const hasStartCoords = startRefs.latEl && startRefs.lonEl && startRefs.latEl.value !== '' && startRefs.lonEl.value !== '';
+            const hasDestCoords = destRefs.latEl && destRefs.lonEl && destRefs.latEl.value !== '' && destRefs.lonEl.value !== '';
+
+            if (!hasStartCoords || !startSel || startSel.selectedName !== start) {
+                e.preventDefault();
+                alert('Please pick a Start Location suggestion from the dropdown list.');
+                if (startRefs.inputEl) {
+                    startRefs.inputEl.focus();
+                    onAssignInputFor(targetKey, 'start', start);
+                }
+                return false;
+            }
+            if (!hasDestCoords || !destSel || destSel.selectedName !== dest) {
+                e.preventDefault();
+                alert('Please pick a Destination suggestion from the dropdown list.');
+                if (destRefs.inputEl) {
+                    destRefs.inputEl.focus();
+                    onAssignInputFor(targetKey, 'dest', dest);
+                }
+                return false;
+            }
+
+            const sLat = parseFloat(startRefs.latEl.value);
+            const sLon = parseFloat(startRefs.lonEl.value);
+            const dLat = parseFloat(destRefs.latEl.value);
+            const dLon = parseFloat(destRefs.lonEl.value);
+            const sameCoords = Number.isFinite(sLat) && Number.isFinite(sLon) && Number.isFinite(dLat) && Number.isFinite(dLon)
+                && Math.abs(sLat - dLat) < 0.00015 && Math.abs(sLon - dLon) < 0.00015;
+            if (start.toLowerCase() === dest.toLowerCase() || sameCoords) {
+                e.preventDefault();
+                alert('Start Location and Destination cannot be the same place.');
+                return false;
+            }
+
             const form = document.getElementById(cfg.form);
             form.querySelectorAll('.dynamic-assign-stop').forEach(el => el.remove());
 
@@ -3896,11 +4330,15 @@
             return true;
         }
 
+        function onAssignEndpointFocus(kind) { return onAssignFocusFor('modal', kind); }
         function onAssignEndpointInput(kind, value) { return onAssignInputFor('modal', kind, value); }
+        function onAssignEndpointKeydown(evt, kind) { return onAssignKeydownFor(evt, 'modal', kind); }
         function resolveAndRenderDriverStops() { return resolveStopsForTarget('modal'); }
         function submitAssignDriverRouteForm(e) { return attachResolvedStopsToForm('modal', e); }
 
+        function onPanelAssignEndpointFocus(kind) { return onAssignFocusFor('panel', kind); }
         function onPanelAssignEndpointInput(kind, value) { return onAssignInputFor('panel', kind, value); }
+        function onPanelAssignEndpointKeydown(evt, kind) { return onAssignKeydownFor(evt, 'panel', kind); }
         function submitPanelAssignDriverForm(e) { return attachResolvedStopsToForm('panel', e); }
 
         function editStopFromBtn(btn) {

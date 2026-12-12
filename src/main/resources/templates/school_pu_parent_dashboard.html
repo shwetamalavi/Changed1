@@ -114,8 +114,8 @@
                         <!-- 1. Assigned Bus -->
                         <div style="background: #f8fafc; border-radius: 10px; padding: 1rem; border: 1px solid #e2e8f0;">
                             <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Assigned Bus</span>
-                            <div style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-top: 0.2rem;" th:text="${active_child.busNumber ?: 'Not Assigned'}">KA-14-SCH-201</div>
-                            <small style="color: #059669; font-weight: 600;" th:text="${active_child.busName}">PES School Bus</small>
+                            <div id="parentBusNumber" style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-top: 0.2rem;" th:text="${active_child.busNumber ?: 'Not Assigned'}">KA-14-SCH-201</div>
+                            <small id="parentBusName" style="color: #059669; font-weight: 600;" th:text="${active_child.busName}">PES School Bus</small>
                         </div>
 
                         <!-- 2. Assigned Route -->
@@ -142,13 +142,13 @@
                     </div>
 
                     <!-- Driver Contact Strip (if available) -->
-                    <div th:if="${active_child.driverName != null}" style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                    <div id="parentDriverStrip" th:style="${active_child.driverName != null ? 'margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;' : 'display:none;'}">
                         <div style="font-size: 0.85rem; color: #475569;">
-                            <i class="fa-solid fa-id-card" style="color: #0284c7;"></i> Assigned Driver: <strong th:text="${active_child.driverName}">Driver Name</strong>
+                            <i class="fa-solid fa-id-card" style="color: #0284c7;"></i> Assigned Driver: <strong id="parentDriverName" th:text="${active_child.driverName ?: '--'}">Driver Name</strong>
                         </div>
-                        <div th:if="${active_child.driverPhone != null && !active_child.driverPhone.isEmpty()}">
-                            <a th:href="'tel:' + ${active_child.driverPhone}" style="display: inline-flex; align-items: center; gap: 0.4rem; background: #059669; color: white; padding: 0.35rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none;">
-                                <i class="fa-solid fa-phone"></i> Call Driver (<span th:text="${active_child.driverPhone}"></span>)
+                        <div id="parentDriverPhoneWrap" th:style="${active_child.driverPhone != null && !active_child.driverPhone.isEmpty() ? '' : 'display:none;'}">
+                            <a id="parentDriverPhoneLink" th:href="'tel:' + ${active_child.driverPhone}" style="display: inline-flex; align-items: center; gap: 0.4rem; background: #059669; color: white; padding: 0.35rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none;">
+                                <i class="fa-solid fa-phone"></i> Call Driver (<span id="parentDriverPhoneText" th:text="${active_child.driverPhone}"></span>)
                             </a>
                         </div>
                     </div>
@@ -279,6 +279,27 @@
                 const res = await fetch(`/school-pu/parent/api/track-child-bus?map_id=${ACTIVE_MAP_ID}`, { cache: 'no-store' });
                 const data = await res.json();
                 if (!data || !data.success) return;
+
+                // Keep bus number, name, driver name & phone synced on replacements
+                const busNumEl = document.getElementById('parentBusNumber');
+                const busNameEl = document.getElementById('parentBusName');
+                const drvStrip = document.getElementById('parentDriverStrip');
+                const drvNameEl = document.getElementById('parentDriverName');
+                const drvPhoneWrap = document.getElementById('parentDriverPhoneWrap');
+                const drvPhoneLink = document.getElementById('parentDriverPhoneLink');
+                const drvPhoneTxt = document.getElementById('parentDriverPhoneText');
+
+                if (data.bus_number && busNumEl) busNumEl.innerText = data.bus_number;
+                if (data.bus_name && busNameEl) busNameEl.innerText = data.bus_name;
+                if (data.driver_name && drvNameEl) {
+                    drvNameEl.innerText = data.driver_name;
+                    if (drvStrip) drvStrip.style.display = 'flex';
+                }
+                if (data.driver_phone && drvPhoneWrap && drvPhoneLink && drvPhoneTxt) {
+                    drvPhoneTxt.innerText = data.driver_phone;
+                    drvPhoneLink.href = 'tel:' + data.driver_phone;
+                    drvPhoneWrap.style.display = '';
+                }
 
                 const busIcon = L.divIcon({
                     className: 'live-bus-marker',

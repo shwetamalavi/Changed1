@@ -17,11 +17,18 @@ public class Route {
     private Integer assignedBusId;
     private String assignedBusNumber;
     private String assignedBusName;
+    private Integer assignedBusCapacity;
+    private String assignedBusStatus;
     private Integer assignedDriverId;
     private String assignedDriverName;
     private String assignedDriverPhone;
+    private String assignedDriverStatus;
     private String description;
     private BigDecimal totalDistanceKm;
+    private BigDecimal startLat;
+    private BigDecimal startLon;
+    private BigDecimal destLat;
+    private BigDecimal destLon;
     private String category = "college"; // college, school, pu
     private String originalRouteGeometry; // JSON [[lat,lon],...] of master road path
     private LocalDateTime createdAt;
@@ -65,6 +72,12 @@ public class Route {
     public String getAssignedBusName() { return assignedBusName; }
     public void setAssignedBusName(String assignedBusName) { this.assignedBusName = assignedBusName; }
 
+    public Integer getAssignedBusCapacity() { return assignedBusCapacity; }
+    public void setAssignedBusCapacity(Integer assignedBusCapacity) { this.assignedBusCapacity = assignedBusCapacity; }
+
+    public String getAssignedBusStatus() { return assignedBusStatus; }
+    public void setAssignedBusStatus(String assignedBusStatus) { this.assignedBusStatus = assignedBusStatus; }
+
     public Integer getAssignedDriverId() { return assignedDriverId; }
     public void setAssignedDriverId(Integer assignedDriverId) { this.assignedDriverId = assignedDriverId; }
 
@@ -74,11 +87,26 @@ public class Route {
     public String getAssignedDriverPhone() { return assignedDriverPhone; }
     public void setAssignedDriverPhone(String assignedDriverPhone) { this.assignedDriverPhone = assignedDriverPhone; }
 
+    public String getAssignedDriverStatus() { return assignedDriverStatus; }
+    public void setAssignedDriverStatus(String assignedDriverStatus) { this.assignedDriverStatus = assignedDriverStatus; }
+
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
     public BigDecimal getTotalDistanceKm() { return totalDistanceKm; }
     public void setTotalDistanceKm(BigDecimal totalDistanceKm) { this.totalDistanceKm = totalDistanceKm; }
+
+    public BigDecimal getStartLat() { return startLat; }
+    public void setStartLat(BigDecimal startLat) { this.startLat = startLat; }
+
+    public BigDecimal getStartLon() { return startLon; }
+    public void setStartLon(BigDecimal startLon) { this.startLon = startLon; }
+
+    public BigDecimal getDestLat() { return destLat; }
+    public void setDestLat(BigDecimal destLat) { this.destLat = destLat; }
+
+    public BigDecimal getDestLon() { return destLon; }
+    public void setDestLon(BigDecimal destLon) { this.destLon = destLon; }
 
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }

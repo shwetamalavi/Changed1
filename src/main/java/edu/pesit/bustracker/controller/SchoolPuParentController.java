@@ -25,16 +25,19 @@ public class SchoolPuParentController {
     private final RouteDao routeDao;
     private final TripDao tripDao;
     private final LocationDao locationDao;
+    private final RouteAssignmentDao routeAssignmentDao;
     private final HaversineService haversineService;
 
     public SchoolPuParentController(ParentDao parentDao, UserDao userDao, BusDao busDao, RouteDao routeDao,
-                                    TripDao tripDao, LocationDao locationDao, HaversineService haversineService) {
+                                    TripDao tripDao, LocationDao locationDao,
+                                    RouteAssignmentDao routeAssignmentDao, HaversineService haversineService) {
         this.parentDao = parentDao;
         this.userDao = userDao;
         this.busDao = busDao;
         this.routeDao = routeDao;
         this.tripDao = tripDao;
         this.locationDao = locationDao;
+        this.routeAssignmentDao = routeAssignmentDao;
         this.haversineService = haversineService;
     }
 
@@ -61,6 +64,8 @@ public class SchoolPuParentController {
                 return "redirect:/login";
             }
         }
+
+        routeAssignmentDao.processExpiredTemporaryReplacements();
 
         Parent parent = parentDao.findByUserId(userId);
         if (parent == null) {
@@ -147,6 +152,8 @@ public class SchoolPuParentController {
             return ResponseEntity.status(401).body(resp);
         }
 
+        routeAssignmentDao.processExpiredTemporaryReplacements();
+
         Parent parent = parentDao.findByUserId(userId);
         if (parent == null) {
             resp.put("success", false);
@@ -175,6 +182,11 @@ public class SchoolPuParentController {
             resp.put("success", true);
             resp.put("has_bus", true);
             resp.put("is_active_trip", false);
+            resp.put("bus_number", bus != null ? bus.getBusNumber() : childMap.getBusNumber());
+            resp.put("bus_name", bus != null ? bus.getBusName() : childMap.getBusName());
+            resp.put("route_name", childMap.getRouteName());
+            resp.put("driver_name", childMap.getDriverName());
+            resp.put("driver_phone", childMap.getDriverPhone());
             resp.put("message", "Bus " + (bus != null ? bus.getBusNumber() : "") + " is currently idle / not on active shift.");
             return ResponseEntity.ok(resp);
         }
@@ -186,8 +198,9 @@ public class SchoolPuParentController {
         resp.put("bus_number", bus.getBusNumber());
         resp.put("bus_name", bus.getBusName());
         resp.put("bus_category", bus.getCategory());
-        resp.put("driver_name", bus.getActiveDriverName());
-        resp.put("driver_phone", bus.getActiveDriverPhone());
+        resp.put("route_name", childMap.getRouteName());
+        resp.put("driver_name", bus.getActiveDriverName() != null ? bus.getActiveDriverName() : childMap.getDriverName());
+        resp.put("driver_phone", bus.getActiveDriverPhone() != null ? bus.getActiveDriverPhone() : childMap.getDriverPhone());
 
         if (loc != null) {
             resp.put("has_location", true);

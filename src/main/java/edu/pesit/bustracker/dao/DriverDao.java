@@ -30,6 +30,10 @@ public class DriverDao {
         d.setPhone(rs.getString("phone"));
         d.setExperienceYears(rs.getInt("experience_years"));
         d.setStatus(rs.getString("status"));
+        try {
+            String cat = rs.getString("category");
+            if (cat != null) d.setCategory(cat);
+        } catch (Exception ignored) {}
         if (rs.getTimestamp("created_at") != null) {
             d.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
         }
@@ -82,7 +86,7 @@ public class DriverDao {
     };
 
     private static final String BASE_DRIVER_QUERY = """
-        SELECT d.id, d.user_id, d.license_number, d.phone, d.experience_years, d.status, d.created_at,
+        SELECT d.id, d.user_id, d.license_number, d.phone, d.experience_years, d.status, d.category, d.created_at,
                r.id AS assigned_route_id,
                r.assigned_bus_id AS assigned_bus_id,
                u.username, u.full_name, u.email,
@@ -187,6 +191,12 @@ public class DriverDao {
     @Transactional
     public void createDriver(String username, String email, String passwordHash, String fullName,
                              String licenseNumber, String phone, int experienceYears, String status) {
+        createDriver(username, email, passwordHash, fullName, licenseNumber, phone, experienceYears, status, "college");
+    }
+
+    @Transactional
+    public void createDriver(String username, String email, String passwordHash, String fullName,
+                             String licenseNumber, String phone, int experienceYears, String status, String category) {
         String userSql = "INSERT INTO users (username, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, 'driver')";
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
@@ -205,8 +215,19 @@ public class DriverDao {
         }
         int userId = userIdKey.intValue();
 
-        String driverSql = "INSERT INTO drivers (user_id, license_number, phone, experience_years, status) VALUES (?, ?, ?, ?, ?)";
-        jdbcTemplate.update(driverSql, userId, licenseNumber, phone, experienceYears, status);
+        String cat = (category != null && !category.isBlank()) ? category.trim().toLowerCase() : "college";
+        String driverSql = "INSERT INTO drivers (user_id, license_number, phone, experience_years, status, category) VALUES (?, ?, ?, ?, ?, ?)";
+        jdbcTemplate.update(driverSql, userId, licenseNumber, phone, experienceYears, status, cat);
+    }
+
+    public List<Driver> findDriversForSchoolAndPu() {
+        String sql = BASE_DRIVER_QUERY + " WHERE d.category IN ('school', 'pu') ORDER BY u.full_name ASC";
+        return jdbcTemplate.query(sql, driverRowMapper);
+    }
+
+    public int countSchoolAndPuDrivers() {
+        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM drivers WHERE category IN ('school', 'pu')", Integer.class);
+        return count != null ? count : 0;
     }
 
     public void updateDriver(int driverId, String fullName, String email, String licenseNumber, String phone, int experienceYears, String status) {
@@ -215,6 +236,16 @@ public class DriverDao {
             jdbcTemplate.update("UPDATE users SET full_name = ?, email = ? WHERE id = ?", fullName, email, d.getUserId());
             jdbcTemplate.update("UPDATE drivers SET license_number = ?, phone = ?, experience_years = ?, status = ? WHERE id = ?",
                     licenseNumber, phone, experienceYears, status, driverId);
+        }
+    }
+
+    public void updateDriver(int driverId, String fullName, String email, String licenseNumber, String phone, int experienceYears, String status, String category) {
+        Driver d = findById(driverId);
+        if (d != null) {
+            jdbcTemplate.update("UPDATE users SET full_name = ?, email = ? WHERE id = ?", fullName, email, d.getUserId());
+            String cat = (category != null && !category.isBlank()) ? category.trim().toLowerCase() : d.getCategory();
+            jdbcTemplate.update("UPDATE drivers SET license_number = ?, phone = ?, experience_years = ?, status = ?, category = ? WHERE id = ?",
+                    licenseNumber, phone, experienceYears, status, cat, driverId);
         }
     }
 

@@ -132,7 +132,8 @@ public class BusDao {
     public List<Bus> findBusesForSchoolAndPu(String statusFilter) {
         StringBuilder sql = new StringBuilder("""
             SELECT
-                b.id, b.bus_number, b.bus_name, b.capacity, b.status, b.category, b.created_at,
+                b.id, b.bus_number, b.bus_name, b.capacity, b.status, b.category, b.assigned_route_id, b.created_at,
+                ar.route_name AS assigned_route_name,
                 t.id AS active_trip_id,
                 t.driver_id AS active_driver_id,
                 t.route_id AS active_route_id,
@@ -140,6 +141,7 @@ public class BusDao {
                 u.full_name AS active_driver_name,
                 d.phone AS active_driver_phone
             FROM buses b
+            LEFT JOIN routes ar ON b.assigned_route_id = ar.id
             LEFT JOIN trips t ON b.id = t.bus_id AND t.status = 'active'
             LEFT JOIN routes r ON t.route_id = r.id
             LEFT JOIN drivers d ON t.driver_id = d.id

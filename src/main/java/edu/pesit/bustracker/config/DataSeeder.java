@@ -818,6 +818,10 @@ public class DataSeeder implements CommandLineRunner {
             // 16. Dynamic Bus Tracking & Automatic Rerouting minimal schema updates
             try {
                 ensureColumnExists("routes", "original_route_geometry", "MEDIUMTEXT NULL");
+                ensureColumnExists("routes", "start_latitude", "DECIMAL(10,7) NULL");
+                ensureColumnExists("routes", "start_longitude", "DECIMAL(10,7) NULL");
+                ensureColumnExists("routes", "destination_latitude", "DECIMAL(10,7) NULL");
+                ensureColumnExists("routes", "destination_longitude", "DECIMAL(10,7) NULL");
                 ensureColumnExists("trips", "active_route_geometry", "MEDIUMTEXT NULL");
                 ensureColumnExists("bus_locations", "accuracy", "DECIMAL(8,2) NULL");
                 ensureColumnExists("bus_locations", "fix_timestamp_ms", "BIGINT NULL");
@@ -899,9 +903,108 @@ public class DataSeeder implements CommandLineRunner {
                 System.out.println("[Seeder] Note on School/PU driver route assignment: " + e.getMessage());
             }
 
+            // 19. School & PU Admin Module Safe Schema Upgrades (non-destructive)
+            upgradeSchoolPuSchemaSafely();
+
             System.out.println("[Seeder] School & PU Bus module schema and initial data ready!");
         } catch (Exception e) {
             System.err.println("[Seeder School/PU Notice]: " + e.getMessage());
+        }
+    }
+
+    private void upgradeSchoolPuSchemaSafely() {
+        try {
+            // Driver category & expanded statuses (preserving college & existing enum values)
+            ensureColumnExists("drivers", "category", "ENUM('college', 'school', 'pu') NOT NULL DEFAULT 'college'");
+            jdbcTemplate.update("UPDATE drivers d JOIN users u ON d.user_id = u.id SET d.category = 'school' WHERE u.username = 'schooldriver' AND d.category = 'college'");
+            jdbcTemplate.update("UPDATE drivers d JOIN users u ON d.user_id = u.id SET d.category = 'pu' WHERE u.username = 'pudriver' AND d.category = 'college'");
+            jdbcTemplate.update("UPDATE drivers d JOIN routes r ON (d.assigned_route_id = r.id OR r.assigned_driver_id = d.id) SET d.category = r.category WHERE r.category IN ('school', 'pu') AND d.category = 'college'");
+            jdbcTemplate.update("UPDATE drivers d JOIN buses b ON d.assigned_bus_id = b.id SET d.category = b.category WHERE b.category IN ('school', 'pu') AND d.category = 'college'");
+
+            try {
+                jdbcTemplate.execute("ALTER TABLE drivers MODIFY COLUMN status ENUM('available', 'on_trip', 'inactive', 'on_leave') DEFAULT 'available'");
+            } catch (Exception ex) {
+                System.out.println("[Migration] drivers.status note: " + ex.getMessage());
+            }
+            try {
+                jdbcTemplate.execute("ALTER TABLE buses MODIFY COLUMN status ENUM('active', 'inactive', 'maintenance', 'available', 'on_trip', 'in_repair', 'out_of_service') DEFAULT 'active'");
+            } catch (Exception ex) {
+                System.out.println("[Migration] buses.status note: " + ex.getMessage());
+            }
+            try {
+                jdbcTemplate.execute("ALTER TABLE trips MODIFY COLUMN status ENUM('active', 'completed', 'cancelled', 'replaced') DEFAULT 'active'");
+            } catch (Exception ex) {
+                System.out.println("[Migration] trips.status note: " + ex.getMessage());
+            }
+
+            // Direct bus/route/stop/time assignment columns on students + backfill from parent_student_map
+            ensureColumnExists("students", "assigned_bus_id", "INT DEFAULT NULL");
+            ensureColumnExists("students", "assigned_route_id", "INT DEFAULT NULL");
+            ensureColumnExists("students", "pickup_stop_id", "INT DEFAULT NULL");
+            ensureColumnExists("students", "drop_stop_id", "INT DEFAULT NULL");
+            ensureColumnExists("students", "pickup_time", "VARCHAR(20) DEFAULT NULL");
+            ensureColumnExists("students", "drop_time", "VARCHAR(20) DEFAULT NULL");
+            jdbcTemplate.update("""
+                UPDATE students s
+                JOIN (
+                    SELECT student_id,
+                           MAX(assigned_bus_id) AS assigned_bus_id,
+                           MAX(assigned_route_id) AS assigned_route_id,
+                           MAX(pickup_stop_id) AS pickup_stop_id,
+                           MAX(drop_stop_id) AS drop_stop_id,
+                           MAX(pickup_time) AS pickup_time,
+                           MAX(drop_time) AS drop_time
+                    FROM parent_student_map
+                    GROUP BY student_id
+                ) m ON s.id = m.student_id
+                SET s.assigned_bus_id = COALESCE(s.assigned_bus_id, m.assigned_bus_id),
+                    s.assigned_route_id = COALESCE(s.assigned_route_id, m.assigned_route_id),
+                    s.pickup_stop_id = COALESCE(s.pickup_stop_id, m.pickup_stop_id),
+                    s.drop_stop_id = COALESCE(s.drop_stop_id, m.drop_stop_id),
+                    s.pickup_time = COALESCE(s.pickup_time, m.pickup_time),
+                    s.drop_time = COALESCE(s.drop_time, m.drop_time)
+                WHERE s.assigned_route_id IS NULL OR s.assigned_bus_id IS NULL
+            """);
+
+            // Optional schedule time on bus_stops & endpoints on routes
+            ensureColumnExists("bus_stops", "scheduled_time", "VARCHAR(20) DEFAULT NULL");
+            ensureColumnExists("routes", "start_latitude", "DECIMAL(10, 8) DEFAULT NULL");
+            ensureColumnExists("routes", "start_longitude", "DECIMAL(11, 8) DEFAULT NULL");
+            ensureColumnExists("routes", "destination_latitude", "DECIMAL(10, 8) DEFAULT NULL");
+            ensureColumnExists("routes", "destination_longitude", "DECIMAL(11, 8) DEFAULT NULL");
+            ensureColumnExists("trips", "last_gps_update", "TIMESTAMP NULL");
+            ensureColumnExists("trips", "next_required_stop_id", "INT DEFAULT NULL");
+
+            // Assignment & Replacement Audit + Temporary Schedule History
+            jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS route_assignments_history (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    route_id INT NOT NULL,
+                    category VARCHAR(20) DEFAULT 'school',
+                    action_type VARCHAR(30) NOT NULL,
+                    assignment_mode VARCHAR(20) NOT NULL DEFAULT 'permanent',
+                    previous_bus_id INT NULL,
+                    new_bus_id INT NULL,
+                    previous_driver_id INT NULL,
+                    new_driver_id INT NULL,
+                    original_bus_id INT NULL,
+                    original_driver_id INT NULL,
+                    reason VARCHAR(150) NULL,
+                    notes TEXT NULL,
+                    effective_from DATE NULL,
+                    effective_to DATE NULL,
+                    active_temporary BOOLEAN DEFAULT FALSE,
+                    trip_id INT NULL,
+                    changed_by_user_id INT NULL,
+                    changed_by_name VARCHAR(100) NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_rah_route (route_id, created_at),
+                    INDEX idx_rah_temp (active_temporary, effective_to),
+                    CONSTRAINT fk_rah_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+            """);
+        } catch (Exception e) {
+            System.out.println("[Migration] School & PU safe schema upgrade note: " + e.getMessage());
         }
     }
 

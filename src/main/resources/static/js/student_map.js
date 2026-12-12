@@ -17,7 +17,17 @@ let busMarker = null;
 let busAccuracyCircle = null;
 let stopMarkers = [];
 let routePolyline = null;
+let routeOutlinePolyline = null;
 let altRoutePolyline = null;
+let nextStopSegmentPolyline = null;
+let nextStopOutlinePolyline = null;
+let modalBaseTileLayer = null;
+let currentTransitMapType = 'default';
+let lastRoutePolyCoords = null;
+let lastNextStopSegCoords = null;
+let activeNextStopMarkerId = null;
+let lastNextSegKey = null;
+let nextSegFetchInFlight = false;
 let lastOrigGeomKey = null;
 let lastAltGeomKey = null;
 let lastDynamicRouteCache = { routeVersion: null, deviationStatus: 'ON_ROUTE', originalGeom: null, activeGeom: null, rerouteReason: null, nextStopId: null, nextStopName: null };
@@ -334,6 +344,11 @@ const FALLBACK_ROUTE_STOPS = {
 // Immediate Boot Handler: Runs whether DOMContentLoaded has already fired or not
 function bootStudentDashboard() {
     console.log('[TRANSITX] Booting Student Dashboard...');
+    try {
+        initMapTypeSelectorUi();
+    } catch (e) {
+        console.warn('initMapTypeSelectorUi notice:', e);
+    }
     try {
         initLeafletMap();
     } catch (e) {
@@ -2235,6 +2250,309 @@ function toggleAllRoutesOnStudentMap() {
 }
 window.toggleAllRoutesOnStudentMap = toggleAllRoutesOnStudentMap;
 
+function createPastelLeafletTileLayer(targetMap, typeName = null) {
+    const type = typeName || currentTransitMapType || (window.getSavedTransitMapType ? window.getSavedTransitMapType() : 'default');
+    if (typeof window.createTransitLeafletTileLayer === 'function') {
+        return window.createTransitLeafletTileLayer(type).addTo(targetMap);
+    }
+    return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(targetMap);
+}
+window.createPastelLeafletTileLayer = createPastelLeafletTileLayer;
+
+function applyTransitMapTypeClasses(typeName) {
+    const norm = window.normalizeTransitMapType ? window.normalizeTransitMapType(typeName) : ((typeName === 'satellite' || typeName === 'terrain') ? typeName : 'default');
+    const ids = ['studentInteractiveMap', 'busMap', 'mapFullscreenOverlay'];
+    ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('tx-map-type-default', 'tx-map-type-satellite', 'tx-map-type-terrain');
+        el.classList.add(`tx-map-type-${norm}`);
+        el.setAttribute('data-map-type', norm);
+    });
+}
+
+function updateMapTypeSelectorButtons(typeName) {
+    const norm = window.normalizeTransitMapType ? window.normalizeTransitMapType(typeName) : ((typeName === 'satellite' || typeName === 'terrain') ? typeName : 'default');
+    document.querySelectorAll('.tx-map-type-tile[data-map-type]').forEach(btn => {
+        const isSel = btn.getAttribute('data-map-type') === norm;
+        btn.classList.toggle('is-selected', isSel);
+        btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    });
+}
+
+function syncModalRouteOutlines() {
+    if (!map || typeof L === 'undefined') return;
+    if (routeOutlinePolyline) {
+        map.removeLayer(routeOutlinePolyline);
+        routeOutlinePolyline = null;
+    }
+    if (nextStopOutlinePolyline) {
+        map.removeLayer(nextStopOutlinePolyline);
+        nextStopOutlinePolyline = null;
+    }
+    if (currentTransitMapType !== 'satellite') return;
+
+    if (Array.isArray(lastRoutePolyCoords) && lastRoutePolyCoords.length >= 2) {
+        routeOutlinePolyline = L.polyline(lastRoutePolyCoords, {
+            color: '#ffffff',
+            weight: 8.5,
+            opacity: 0.95,
+            lineCap: 'round',
+            lineJoin: 'round'
+        }).addTo(map);
+        if (routePolyline && typeof routePolyline.bringToFront === 'function') {
+            routePolyline.bringToFront();
+        }
+    }
+    if (Array.isArray(lastNextStopSegCoords) && lastNextStopSegCoords.length >= 2) {
+        nextStopOutlinePolyline = L.polyline(lastNextStopSegCoords, {
+            color: '#ffffff',
+            weight: 8,
+            opacity: 0.92,
+            lineCap: 'round',
+            lineJoin: 'round'
+        }).addTo(map);
+        if (nextStopSegmentPolyline && typeof nextStopSegmentPolyline.bringToFront === 'function') {
+            nextStopSegmentPolyline.bringToFront();
+        }
+    }
+}
+
+function setTransitMapType(typeName) {
+    const norm = window.normalizeTransitMapType ? window.normalizeTransitMapType(typeName) : ((typeName === 'satellite' || typeName === 'terrain') ? typeName : 'default');
+    currentTransitMapType = norm;
+    if (typeof window.saveTransitMapType === 'function') {
+        window.saveTransitMapType(norm);
+    } else {
+        try {
+            if (window.localStorage) window.localStorage.setItem('transitx_student_map_type', norm);
+        } catch (e) {}
+    }
+
+    updateMapTypeSelectorButtons(norm);
+    applyTransitMapTypeClasses(norm);
+
+    if (map && typeof L !== 'undefined') {
+        if (modalBaseTileLayer && map.hasLayer(modalBaseTileLayer)) {
+            map.removeLayer(modalBaseTileLayer);
+        }
+        if (norm === 'satellite' && map.getZoom() > 18) {
+            map.setZoom(18);
+        }
+        modalBaseTileLayer = createPastelLeafletTileLayer(map, norm);
+        if (modalBaseTileLayer && typeof modalBaseTileLayer.bringToBack === 'function') {
+            modalBaseTileLayer.bringToBack();
+        }
+        syncModalRouteOutlines();
+    }
+
+    if (window.StudentMapEngine && typeof window.StudentMapEngine.setMapType === 'function') {
+        window.StudentMapEngine.setMapType(norm);
+    }
+}
+window.setTransitMapType = setTransitMapType;
+
+function initMapTypeSelectorUi() {
+    currentTransitMapType = typeof window.getSavedTransitMapType === 'function' ? window.getSavedTransitMapType() : 'default';
+    updateMapTypeSelectorButtons(currentTransitMapType);
+    applyTransitMapTypeClasses(currentTransitMapType);
+
+    document.querySelectorAll('.tx-map-type-grid').forEach(grid => {
+        if (grid.__txKeyBound) return;
+        grid.__txKeyBound = true;
+        grid.addEventListener('keydown', (evt) => {
+            const tiles = Array.from(grid.querySelectorAll('.tx-map-type-tile[data-map-type]'));
+            if (!tiles.length) return;
+            const curIdx = tiles.indexOf(document.activeElement);
+            if (curIdx < 0) return;
+            let nextIdx = -1;
+            if (evt.key === 'ArrowRight' || evt.key === 'ArrowDown') {
+                nextIdx = (curIdx + 1) % tiles.length;
+            } else if (evt.key === 'ArrowLeft' || evt.key === 'ArrowUp') {
+                nextIdx = (curIdx - 1 + tiles.length) % tiles.length;
+            } else if (evt.key === 'Home') {
+                nextIdx = 0;
+            } else if (evt.key === 'End') {
+                nextIdx = tiles.length - 1;
+            }
+            if (nextIdx >= 0) {
+                evt.preventDefault();
+                tiles[nextIdx].focus();
+                const t = tiles[nextIdx].getAttribute('data-map-type');
+                if (t) setTransitMapType(t);
+            }
+        });
+    });
+}
+
+function zoomModalBusMapIn() {
+    if (map && typeof map.zoomIn === 'function') map.zoomIn();
+}
+function zoomModalBusMapOut() {
+    if (map && typeof map.zoomOut === 'function') map.zoomOut();
+}
+window.zoomModalBusMapIn = zoomModalBusMapIn;
+window.zoomModalBusMapOut = zoomModalBusMapOut;
+
+function formatStudentDateTime(ms) {
+    if (!ms || !Number.isFinite(Number(ms))) return '--';
+    try {
+        const d = new Date(Number(ms));
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        let h = d.getHours();
+        const m = String(d.getMinutes()).padStart(2, '0');
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${h}:${m} ${ampm}`;
+    } catch (e) {
+        return '--';
+    }
+}
+
+function syncReferenceDashboardCards({
+    busName = null,
+    headerSubtitle = null,
+    nextStopName = null,
+    nextStopEta = null,
+    busStatusText = null,
+    busStatusState = null,
+    routeName = null,
+    lastUpdatedMs = null
+} = {}) {
+    const hBus = document.getElementById('txHeaderBusName');
+    const hSub = document.getElementById('txHeaderSubtitle');
+    const nsName = document.getElementById('txCardNextStopName');
+    const nsEta = document.getElementById('txCardNextStopEta');
+    const bStatus = document.getElementById('txBottomBusStatus');
+    const bRoute = document.getElementById('txBottomRoute');
+    const bUpdated = document.getElementById('txBottomLastUpdated');
+    const bInterval = document.getElementById('txBottomUpdateInterval');
+
+    if (hBus && busName !== null) hBus.innerText = busName || '--';
+    if (hSub && headerSubtitle !== null) hSub.innerText = headerSubtitle || 'Waiting for GPS';
+    if (nsName && nextStopName !== null) nsName.innerText = nextStopName || '--';
+    if (nsEta && nextStopEta !== null) nsEta.innerText = nextStopEta || '--';
+    if (bStatus && busStatusText !== null) {
+        bStatus.innerText = busStatusText || 'Waiting for GPS';
+        bStatus.className = 'tx-status-cell-val';
+        if (busStatusState === 'live') bStatus.classList.add('tx-status-val-live');
+        else if (busStatusState === 'weak') bStatus.classList.add('tx-status-val-weak');
+        else if (busStatusState === 'offline') bStatus.classList.add('tx-status-val-offline');
+    }
+    if (bRoute && routeName !== null) bRoute.innerText = routeName || '--';
+    if (bUpdated && lastUpdatedMs !== null) {
+        bUpdated.innerText = lastUpdatedMs > 0 ? formatStudentDateTime(lastUpdatedMs) : '--';
+    }
+    if (bInterval) bInterval.innerText = '2 Seconds';
+}
+
+function renderRightProgressTimeline(stops, stateByIdx = null) {
+    const listEl = document.getElementById('txRouteProgressList');
+    if (!listEl) return;
+    if (!Array.isArray(stops) || stops.length === 0) {
+        listEl.innerHTML = '<div class="small text-muted py-2">Waiting for GPS / active bus route...</div>';
+        return;
+    }
+
+    listEl.innerHTML = stops.map((stop, idx) => {
+        const st = stateByIdx && stateByIdx[idx] ? stateByIdx[idx] : 'upcoming';
+        const rowCls = st === 'passed' ? 'is-passed' : (st === 'current' ? 'is-current' : 'is-upcoming');
+        const iconHtml = st === 'passed'
+            ? '<i class="fa-solid fa-check"></i>'
+            : (st === 'current' ? '<i class="fa-solid fa-bus"></i>' : '');
+        const pillCls = st === 'passed' ? 'tx-rp-pill-passed' : (st === 'current' ? 'tx-rp-pill-current' : 'tx-rp-pill-upcoming');
+        const pillTxt = st === 'passed' ? 'Passed' : (st === 'current' ? 'Current' : 'Upcoming');
+        const name = stop.stopName || stop.stop_name || 'Bus Stop';
+        return `
+            <div class="tx-rp-row ${rowCls}" onclick="selectStopForEta(${stop.id})" title="${escapeHtml(name)}">
+                <div class="tx-rp-left">
+                    <span class="tx-rp-node">${iconHtml}</span>
+                    <span class="tx-rp-name">${escapeHtml(name)}</span>
+                </div>
+                <span class="tx-rp-pill ${pillCls}">${pillTxt}</span>
+            </div>
+        `;
+    }).join('');
+}
+
+function drawNextStopSegmentOnModal(coordsLatLon) {
+    lastNextStopSegCoords = Array.isArray(coordsLatLon) && coordsLatLon.length >= 2 ? coordsLatLon : null;
+    if (nextStopOutlinePolyline && map) {
+        map.removeLayer(nextStopOutlinePolyline);
+        nextStopOutlinePolyline = null;
+    }
+    if (nextStopSegmentPolyline && map) {
+        map.removeLayer(nextStopSegmentPolyline);
+        nextStopSegmentPolyline = null;
+    }
+    if (map && typeof L !== 'undefined' && Array.isArray(coordsLatLon) && coordsLatLon.length >= 2) {
+        if (currentTransitMapType === 'satellite') {
+            nextStopOutlinePolyline = L.polyline(coordsLatLon, {
+                color: '#ffffff',
+                weight: 8,
+                opacity: 0.92,
+                lineCap: 'round',
+                lineJoin: 'round'
+            }).addTo(map);
+        }
+        nextStopSegmentPolyline = L.polyline(coordsLatLon, {
+            color: '#f97316',
+            weight: 4.5,
+            opacity: 0.95,
+            dashArray: '8, 7',
+            lineCap: 'round',
+            lineJoin: 'round'
+        }).addTo(map);
+        if (nextStopSegmentPolyline.bringToFront) nextStopSegmentPolyline.bringToFront();
+    }
+    if (window.StudentMapEngine && typeof window.StudentMapEngine.setNextStopRoadSegment === 'function') {
+        window.StudentMapEngine.setNextStopRoadSegment(coordsLatLon);
+    }
+}
+
+function updateNextStopRoadSegment(busLat, busLon, nextStop) {
+    if (!nextStop || nextStop.latitude == null || nextStop.longitude == null) {
+        drawNextStopSegmentOnModal(null);
+        lastNextSegKey = null;
+        return;
+    }
+    const stopLat = parseFloat(nextStop.latitude);
+    const stopLon = parseFloat(nextStop.longitude);
+    if (!Number.isFinite(stopLat) || !Number.isFinite(stopLon)) return;
+
+    const bucketKey = `${nextStop.id}:${busLat.toFixed(3)},${busLon.toFixed(3)}`;
+    if (bucketKey === lastNextSegKey && (nextStopSegmentPolyline || !map)) {
+        return;
+    }
+    lastNextSegKey = bucketKey;
+
+    if (!nextStopSegmentPolyline) {
+        drawNextStopSegmentOnModal([[busLat, busLon], [stopLat, stopLon]]);
+    }
+
+    if (nextSegFetchInFlight) return;
+    nextSegFetchInFlight = true;
+    fetch(`/api/student/directions?origin_lat=${encodeURIComponent(busLat)}&origin_lon=${encodeURIComponent(busLon)}&dest_lat=${encodeURIComponent(stopLat)}&dest_lon=${encodeURIComponent(stopLon)}`, { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+            if (d && d.success && Array.isArray(d.route_geometry) && d.route_geometry.length >= 2) {
+                const coords = d.route_geometry
+                    .filter(pt => Array.isArray(pt) && pt.length >= 2)
+                    .map(pt => [Number(pt[0]), Number(pt[1])]);
+                if (coords.length >= 2) {
+                    drawNextStopSegmentOnModal(coords);
+                }
+            }
+        })
+        .catch(() => {})
+        .finally(() => {
+            nextSegFetchInFlight = false;
+        });
+}
+
 function initLeafletMap() {
     if (typeof L === 'undefined' || !document.getElementById('busMap')) {
         console.warn('[TRANSITX] Leaflet library or busMap container not ready');
@@ -2246,17 +2564,16 @@ function initLeafletMap() {
     }
     try {
         map = L.map('busMap', {
-            zoomControl: true,
+            zoomControl: false,
             attributionControl: true
         }).setView(PESIT_DEFAULT_COORDS, DEFAULT_ZOOM);
 
         window.map = map;
+        currentTransitMapType = typeof window.getSavedTransitMapType === 'function' ? window.getSavedTransitMapType() : 'default';
+        applyTransitMapTypeClasses(currentTransitMapType);
 
-        // OpenStreetMap Tile Layer
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | PESITM Shivamogga'
-        }).addTo(map);
+        // Base map layer matching current Map Type selection (Default | Satellite | Terrain)
+        modalBaseTileLayer = createPastelLeafletTileLayer(map, currentTransitMapType);
 
         // Render all routes overview layer
         renderAllRoutesOverviewOnStudentMap();
@@ -2273,29 +2590,36 @@ function initLeafletMap() {
 window.initLeafletMap = initLeafletMap;
 
 /**
- * Create custom SVG Bus Marker matching Screenshot 2
+ * Create styled Live Bus Marker (blue circle, white bus icon, pulsing halo, top pill label)
  */
 function createBusMarker(latLng) {
     const busIconHtml = `
-        <div class="train-map-marker-pin" id="busMarkerBubble" style="position:relative;">
+        <div class="tx-live-bus-wrap" id="busMarkerBubble">
+            <div class="tx-bus-live-label" id="busLiveLabelPill">
+                <span class="tx-bus-live-dot" id="busLiveLabelDot"></span>
+                <span>Bus Live Location</span>
+            </div>
+            <div class="tx-bus-halo"></div>
             <span id="busHeadingIndicator" style="display:none; position:absolute; inset:-6px; pointer-events:none; transition: transform 0.25s linear;">
-                <span style="position:absolute; top:-7px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-bottom:10px solid #1d4ed8; filter:drop-shadow(0 1px 1px rgba(0,0,0,0.35));"></span>
+                <span style="position:absolute; top:-7px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-bottom:10px solid #0f2d6b; filter:drop-shadow(0 1px 1px rgba(0,0,0,0.35));"></span>
             </span>
-            <i class="fa-solid fa-bus"></i>
+            <div class="tx-bus-circle">
+                <i class="fa-solid fa-bus"></i>
+            </div>
         </div>
     `;
 
     const customIcon = L.divIcon({
         className: 'custom-bus-div-icon',
         html: busIconHtml,
-        iconSize: [40, 40],
-        iconAnchor: [20, 40],
-        popupAnchor: [0, -42]
+        iconSize: [44, 44],
+        iconAnchor: [22, 22],
+        popupAnchor: [0, -24]
     });
 
-    busMarker = L.marker(latLng, { icon: customIcon }).addTo(map);
+    busMarker = L.marker(latLng, { icon: customIcon, zIndexOffset: 1000 }).addTo(map);
     busMarkerCurrentLatLng = Array.isArray(latLng) ? [Number(latLng[0]), Number(latLng[1])] : null;
-    busMarker.bindPopup('<div class="train-style-popup"><div class="popup-bus-title">PESIT College Bus</div><div class="popup-bus-dist">Loading live telemetry...</div></div>');
+    busMarker.bindPopup('<div class="train-style-popup"><div class="popup-bus-title">College Bus</div><div class="popup-bus-dist">Loading live telemetry...</div></div>');
 }
 
 /**
@@ -2498,6 +2822,8 @@ function clearRouteDisplayLayersOnly() {
         } catch (e) {}
     }
     lastOrigGeomKey = null;
+    lastRoutePolyCoords = null;
+    lastNextStopSegCoords = null;
     lastAltGeomKey = null;
     stopMarkers = [];
 }
@@ -2637,10 +2963,56 @@ async function fetchBusStops(busId) {
 /**
  * Render Stop markers on Leaflet map
  */
+function buildStopDivIcon(stop, isNextStop) {
+    const name = stop.stopName || stop.stop_name || 'Bus Stop';
+    if (isNextStop) {
+        return L.divIcon({
+            className: 'custom-stop-div-icon',
+            html: `<div class="tx-next-stop-wrap" id="stopPin-${stop.id}">
+                <div class="tx-next-stop-callout">
+                    <div class="tx-next-stop-callout-name">${escapeHtml(name)}</div>
+                    <div class="tx-next-stop-callout-sub">(Next Stop)</div>
+                </div>
+                <div class="tx-next-stop-pin"></div>
+            </div>`,
+            iconSize: [28, 36],
+            iconAnchor: [14, 34],
+            popupAnchor: [0, -34]
+        });
+    }
+    return L.divIcon({
+        className: 'custom-stop-div-icon',
+        html: `<div class="tx-other-stop-pin" id="stopPin-${stop.id}"></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 13],
+        popupAnchor: [0, -14]
+    });
+}
+
+function updateActiveNextStopMarkers(nextStopId) {
+    const normNext = nextStopId != null ? Number(nextStopId) : null;
+    if (activeNextStopMarkerId === normNext) return;
+    activeNextStopMarkerId = normNext;
+
+    if (typeof L !== 'undefined') {
+        stopMarkers.forEach(m => {
+            if (!m || !m.__stopData) return;
+            const isNext = normNext != null && Number(m.__stopData.id) === normNext;
+            m.setIcon(buildStopDivIcon(m.__stopData, isNext));
+            m.setZIndexOffset(isNext ? 800 : 100);
+        });
+    }
+    if (window.StudentMapEngine && typeof window.StudentMapEngine.setNextStopId === 'function') {
+        window.StudentMapEngine.setNextStopId(normNext);
+    }
+}
+
 function renderRouteStops(stops) {
+    if (window.StudentMapEngine && typeof window.StudentMapEngine.setRouteOverlay === 'function') {
+        window.StudentMapEngine.setRouteOverlay(stops, null, activeNextStopMarkerId);
+    }
     if (!map || typeof L === 'undefined') return;
     try {
-        // Clear existing
         stopMarkers.forEach(m => {
             if (map && m) map.removeLayer(m);
         });
@@ -2649,25 +3021,15 @@ function renderRouteStops(stops) {
         stops.forEach((stop, idx) => {
             const order = stop.displayOrder != null ? stop.displayOrder : (stop.stopOrder != null ? stop.stopOrder : (stop.stop_order != null ? stop.stop_order : (idx + 1)));
             const name = stop.stopName || stop.stop_name || 'Bus Stop';
-            const isTarget = (stop.id === selectedTargetStopId);
-            const pinHtml = `
-                <div class="stop-marker-pin ${isTarget ? 'target-stop' : ''}" id="stopPin-${stop.id}">
-                    ${order}
-                </div>
-            `;
-
-            const stopIcon = L.divIcon({
-                className: 'custom-stop-div-icon',
-                html: pinHtml,
-                iconSize: [26, 26],
-                iconAnchor: [13, 13],
-                popupAnchor: [0, -13]
-            });
+            const isNext = activeNextStopMarkerId != null && Number(stop.id) === Number(activeNextStopMarkerId);
+            const stopIcon = buildStopDivIcon(stop, isNext);
 
             const lat = parseFloat(stop.latitude);
             const lon = parseFloat(stop.longitude);
             if (!isNaN(lat) && !isNaN(lon)) {
-                const marker = L.marker([lat, lon], { icon: stopIcon }).addTo(map);
+                const marker = L.marker([lat, lon], { icon: stopIcon, zIndexOffset: isNext ? 800 : 100 }).addTo(map);
+                marker.__stopData = stop;
+                marker.__stopOrder = order;
 
                 marker.bindPopup(`
                     <div style="font-family: inherit;">
@@ -2679,10 +3041,9 @@ function renderRouteStops(stops) {
                 `);
 
                 marker.bindTooltip(`#${order} ${name}`, {
-                    permanent: true,
-                    direction: 'right',
-                    offset: [12, 0],
-                    className: 'stop-map-label-pill'
+                    permanent: false,
+                    direction: 'top',
+                    offset: [0, -14]
                 });
 
                 marker.on('click', () => {
@@ -2701,18 +3062,21 @@ function renderRouteStops(stops) {
  * Draw route polyline connecting consecutive stops
  */
 function renderRoutePolyline(stops, geomCoords = null) {
+    let resolvedLatLngs = [];
+    if (Array.isArray(geomCoords) && geomCoords.length >= 2) {
+        resolvedLatLngs = geomCoords
+            .filter(pt => Array.isArray(pt) && pt.length >= 2 && !isNaN(parseFloat(pt[0])) && !isNaN(parseFloat(pt[1])))
+            .map(pt => [parseFloat(pt[0]), parseFloat(pt[1])]);
+    }
+    if (resolvedLatLngs.length < 2 && stops && stops.length >= 2) {
+        resolvedLatLngs = stops.map(s => [parseFloat(s.latitude), parseFloat(s.longitude)]).filter(pt => !isNaN(pt[0]) && !isNaN(pt[1]));
+    }
+    if (window.StudentMapEngine && typeof window.StudentMapEngine.setRouteOverlay === 'function' && resolvedLatLngs.length >= 2) {
+        window.StudentMapEngine.setRouteOverlay(stops || currentRouteStops, resolvedLatLngs, activeNextStopMarkerId);
+    }
     if (!map || typeof L === 'undefined') return;
     try {
-        let latLngs = [];
-        if (Array.isArray(geomCoords) && geomCoords.length >= 2) {
-            latLngs = geomCoords
-                .filter(pt => Array.isArray(pt) && pt.length >= 2 && !isNaN(parseFloat(pt[0])) && !isNaN(parseFloat(pt[1])))
-                .map(pt => [parseFloat(pt[0]), parseFloat(pt[1])]);
-        }
-        if (latLngs.length < 2 && stops && stops.length >= 2) {
-            latLngs = stops.map(s => [parseFloat(s.latitude), parseFloat(s.longitude)]).filter(pt => !isNaN(pt[0]) && !isNaN(pt[1]));
-        }
-
+        const latLngs = resolvedLatLngs;
         const geomKey = latLngs.length >= 2
             ? `${latLngs.length}:${latLngs[0][0].toFixed(5)},${latLngs[0][1].toFixed(5)}->${latLngs[latLngs.length - 1][0].toFixed(5)},${latLngs[latLngs.length - 1][1].toFixed(5)}`
             : 'empty';
@@ -2720,19 +3084,33 @@ function renderRoutePolyline(stops, geomCoords = null) {
             return;
         }
         lastOrigGeomKey = geomKey;
+        lastRoutePolyCoords = latLngs.length >= 2 ? latLngs : null;
 
+        if (routeOutlinePolyline && map) {
+            map.removeLayer(routeOutlinePolyline);
+            routeOutlinePolyline = null;
+        }
         if (routePolyline && map) {
             map.removeLayer(routePolyline);
             routePolyline = null;
         }
 
         if (latLngs.length >= 2) {
+            if (currentTransitMapType === 'satellite') {
+                routeOutlinePolyline = L.polyline(latLngs, {
+                    color: '#ffffff',
+                    weight: 8.5,
+                    opacity: 0.95,
+                    lineCap: 'round',
+                    lineJoin: 'round'
+                }).addTo(map);
+            }
             routePolyline = L.polyline(latLngs, {
                 color: '#2563eb',
-                weight: 4,
-                opacity: 0.65,
-                dashArray: '8, 8',
-                lineCap: 'round'
+                weight: 5,
+                opacity: 0.94,
+                lineCap: 'round',
+                lineJoin: 'round'
             }).addTo(map);
         }
     } catch (e) {
@@ -2844,6 +3222,10 @@ function clearRouteAndStops() {
             stopMarkers.forEach(m => {
                 if (m) map.removeLayer(m);
             });
+            if (routeOutlinePolyline) {
+                map.removeLayer(routeOutlinePolyline);
+                routeOutlinePolyline = null;
+            }
             if (routePolyline) {
                 map.removeLayer(routePolyline);
                 routePolyline = null;
@@ -2851,6 +3233,14 @@ function clearRouteAndStops() {
             if (altRoutePolyline) {
                 map.removeLayer(altRoutePolyline);
                 altRoutePolyline = null;
+            }
+            if (nextStopOutlinePolyline) {
+                map.removeLayer(nextStopOutlinePolyline);
+                nextStopOutlinePolyline = null;
+            }
+            if (nextStopSegmentPolyline) {
+                map.removeLayer(nextStopSegmentPolyline);
+                nextStopSegmentPolyline = null;
             }
             if (busMarker) {
                 map.removeLayer(busMarker);
@@ -2864,8 +3254,15 @@ function clearRouteAndStops() {
             console.warn('[clearRouteAndStops warning]:', e);
         }
     }
+    if (window.StudentMapEngine && typeof window.StudentMapEngine.clearRouteOverlay === 'function') {
+        window.StudentMapEngine.clearRouteOverlay();
+    }
     lastOrigGeomKey = null;
+    lastRoutePolyCoords = null;
+    lastNextStopSegCoords = null;
     lastAltGeomKey = null;
+    lastNextSegKey = null;
+    activeNextStopMarkerId = null;
     lastDynamicRouteCache = { routeVersion: null, deviationStatus: 'ON_ROUTE', originalGeom: null, activeGeom: null, rerouteReason: null, nextStopId: null, nextStopName: null };
     stopMarkers = [];
 }
@@ -3059,6 +3456,12 @@ function checkStudentGpsFreshness() {
         if (window.StudentMapEngine && typeof window.StudentMapEngine.updateSignalStatus === 'function') {
             window.StudentMapEngine.updateSignalStatus('offline', `Offline / trip ended — Last GPS ${timeAgoText}`);
         }
+        syncReferenceDashboardCards({
+            headerSubtitle: 'Offline / trip ended',
+            busStatusText: 'Offline / trip ended',
+            busStatusState: 'offline',
+            lastUpdatedMs: lastKnownLocationTimestampMs
+        });
     } else if (ageSec >= 15) {
         if (banner) banner.className = 'gps-status-banner status-stale';
         if (dot) dot.className = 'status-indicator-dot dot-stale';
@@ -3068,6 +3471,12 @@ function checkStudentGpsFreshness() {
         if (window.StudentMapEngine && typeof window.StudentMapEngine.updateSignalStatus === 'function') {
             window.StudentMapEngine.updateSignalStatus('weak', `Signal weak — Last update ${ageSec}s ago`);
         }
+        syncReferenceDashboardCards({
+            headerSubtitle: 'Signal weak',
+            busStatusText: 'Signal weak',
+            busStatusState: 'weak',
+            lastUpdatedMs: lastKnownLocationTimestampMs
+        });
     }
 }
 
@@ -3454,8 +3863,23 @@ function applyStudentLiveTelemetry(data, isFirstLoad = false) {
             }
         }
         updateBusMarkerPopup(data, lat, lon, timeAgoText, speedVal);
+        const modalDot = document.getElementById('busLiveLabelDot');
+        if (modalDot) modalDot.classList.toggle('is-weak', isSignalWeak || isStale);
         animateModalBusMarker(lat, lon, speedVal, headingVal, acc);
     }
+
+    const activeBusName = (data.trip && (data.trip.bus_name || data.trip.bus_number))
+        || (document.getElementById('dispBusNumber') && document.getElementById('dispBusNumber').innerText !== '--' ? document.getElementById('dispBusNumber').innerText : '--');
+    const activeRouteLabel = (data.trip && (data.trip.route_name || data.trip.routeName))
+        || (document.getElementById('dispRouteName') ? document.getElementById('dispRouteName').innerText : '--');
+    syncReferenceDashboardCards({
+        busName: activeBusName,
+        headerSubtitle: isStale ? 'Offline / trip ended' : (isSignalWeak ? 'Signal weak' : 'Live Tracking'),
+        busStatusText: isStale ? 'Offline / trip ended' : (isRerouted ? 'Rerouted' : (isOffRoute ? 'Outside Route' : (isSignalWeak ? 'Signal weak' : 'On Route'))),
+        busStatusState: isStale ? 'offline' : ((isSignalWeak || isRerouted || isOffRoute) ? 'weak' : 'live'),
+        routeName: activeRouteLabel,
+        lastUpdatedMs: lastKnownLocationTimestampMs
+    });
 
     // Update Timeline Progress, Remaining Stop Distances & Bottom Sticky Bar
     updateTransitLiveProgress(lat, lon, speedVal, timeAgoText, data, !isRerouted && isOffRoute, offRouteKm);
@@ -3630,6 +4054,16 @@ function handleGpsUnavailable(message, showStaleAlert = false, lastSeenText = '-
     if (window.StudentMapEngine && typeof window.StudentMapEngine.clearLiveBusMarker === 'function') {
         window.StudentMapEngine.clearLiveBusMarker();
     }
+    drawNextStopSegmentOnModal(null);
+    updateActiveNextStopMarkers(null);
+    syncReferenceDashboardCards({
+        headerSubtitle: 'Waiting for GPS',
+        nextStopName: '--',
+        nextStopEta: '--',
+        busStatusText: /ended/i.test(message) ? 'Offline / trip ended' : 'Waiting for GPS',
+        busStatusState: 'offline',
+        lastUpdatedMs: 0
+    });
 
     if (banner) banner.className = 'gps-status-banner status-inactive';
     if (dot) dot.className = 'status-indicator-dot dot-inactive';
@@ -4527,6 +4961,7 @@ function renderTransitStationTimeline(stops, routeName) {
     });
 
     container.innerHTML = html;
+    renderRightProgressTimeline(stops, null);
 
     // Trigger initial positioning once DOM is rendered
     setTimeout(() => {
@@ -4873,6 +5308,13 @@ function updateTransitLiveProgress(busLat, busLon, speedVal, timeAgoText, data, 
         if (barTime) {
             barTime.innerText = `Actual GPS ${busLat.toFixed(4)}, ${busLon.toFixed(4)} • Updated ${timeAgoText}`;
         }
+        drawNextStopSegmentOnModal(null);
+        updateActiveNextStopMarkers(null);
+        syncReferenceDashboardCards({
+            nextStopName: 'Outside Scheduled Route',
+            nextStopEta: '--'
+        });
+        renderRightProgressTimeline(currentRouteStops, null);
 
         const movingBadge = document.getElementById('movingBusBadge');
         const trackProgress = document.getElementById('transitTrackProgress');
@@ -4918,6 +5360,24 @@ function updateTransitLiveProgress(busLat, busLon, speedVal, timeAgoText, data, 
 
     const speedForEstimate = realSpeed > 5 ? realSpeed : 30;
     const minsAway = nextInfo.isArrived ? 0 : Math.max(1, Math.round((distNum / speedForEstimate) * 60));
+
+    const nextTargetStop = currentRouteStops[nextInfo.approachingIdx] || null;
+    if (nextTargetStop) {
+        updateActiveNextStopMarkers(nextTargetStop.id);
+        updateNextStopRoadSegment(busLat, busLon, nextTargetStop);
+    }
+    syncReferenceDashboardCards({
+        nextStopName: nextInfo.stopName || '--',
+        nextStopEta: nextInfo.isArrived ? 'Arrived' : `${minsAway} min`
+    });
+    const rpStates = currentRouteStops.map((stop, idx) => {
+        const isDep = routeProgressState.departedStopIds.has(stop.id)
+            || (nextInfo.passedIdx >= 0 && idx <= nextInfo.passedIdx && nextInfo.stopDists[idx] > nextInfo.departureRadiusKm);
+        if (isDep && idx < nextInfo.approachingIdx) return 'passed';
+        if (idx === nextInfo.approachingIdx) return 'current';
+        return 'upcoming';
+    });
+    renderRightProgressTimeline(currentRouteStops, rpStates);
 
     // Precompute remaining route distances from the bus's current GPS position to all stops >= approachingIdx
     let remainingCumKm = distNum;
