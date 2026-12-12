@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open TransitX Research Paper in Microsoft Word</title>
+    <style>
+        body {
+            font-family: "Times New Roman", Times, serif;
+            background: #f8fafc;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .card {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 2rem;
+            max-width: 520px;
+            width: 92%;
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+        }
+        h2 { margin-top: 0; font-size: 1.35rem; }
+        p { color: #334155; font-size: 0.98rem; line-height: 1.5; }
+        .btn {
+            display: inline-block;
+            margin: 0.5rem;
+            padding: 0.7rem 1.25rem;
+            border-radius: 7px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 0.95rem;
+        }
+        .btn-word { background: #1e40af; color: #ffffff; }
+        .btn-dl { background: #ffffff; color: #0f172a; border: 1px solid #475569; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Opening TransitX IEEE Paper in Microsoft Word...</h2>
+        <p>If your browser asks for permission to open <strong>Microsoft Word</strong>, click <strong>Open Microsoft Word</strong>.</p>
+        <div>
+            <a id="wordLaunchBtn" class="btn btn-word" href="#">Open in Microsoft Word</a>
+            <a id="downloadBtn" class="btn btn-dl" href="/docs/TransitX_IEEE_Research_Paper.docx" download="TransitX_IEEE_Research_Paper.docx">Download .DOCX</a>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var docUrl = window.location.origin + '/docs/TransitX_IEEE_Research_Paper.docx';
+            var wordUri = 'ms-word:ofe|u|' + docUrl;
+            document.getElementById('wordLaunchBtn').href = wordUri;
+            document.getElementById('downloadBtn').href = docUrl;
+            setTimeout(function () {
+                window.location.href = wordUri;
+            }, 200);
+        })();
+    </script>
+</body>
+</html>

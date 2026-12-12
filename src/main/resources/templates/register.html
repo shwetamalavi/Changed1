@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{base :: htmlhead('Student Registration')}"></head>
+<body class="auth-page">
+
+    <nav th:replace="~{base :: navbar}"></nav>
+    <div th:replace="~{base :: alerts}"></div>
+
+    <main class="main-content">
+        <div class="auth-wrapper">
+            <div class="auth-split-card auth-split-card-wide">
+                
+                <!-- Left Showcase Panel -->
+                <div class="auth-brand-side">
+                    <div class="auth-brand-header">
+                        <div class="brand-icon-wrapper">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </div>
+                        <div class="brand-text-group">
+                            <span class="brand-title">TRANSITX</span>
+                            <span class="brand-subtitle">Real-Time Bus Tracking &amp; ETA System</span>
+                        </div>
+                    </div>
+
+                    <div class="auth-brand-hero">
+                        <h2>Join the PESIT Transit Network</h2>
+                        <p>Sign up to monitor bus movements in real-time, view detailed route stops, calculate walking ETAs, and never miss your college shuttle.</p>
+
+                        <div class="auth-feature-pills">
+                            <div class="auth-feature-pill">
+                                <i class="fa-solid fa-bus-simple"></i>
+                                <span>Track any PESIT college bus live on an interactive map</span>
+                            </div>
+                            <div class="auth-feature-pill">
+                                <i class="fa-solid fa-location-dot"></i>
+                                <span>Find your nearest stop along Sagar Road / Shivamogga</span>
+                            </div>
+                            <div class="auth-feature-pill">
+                                <i class="fa-solid fa-clock"></i>
+                                <span>Know arrival times with accurate Haversine calculations</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="auth-brand-footer">
+                        <span>PES Institute of Technology and Management (PESITM), Shivamogga</span>
+                    </div>
+                </div>
+
+                <!-- Right Form Panel -->
+                <div class="auth-form-side">
+                    <div class="auth-header">
+                        <h2>Student Registration</h2>
+                        <p>Verify your details against Official College Student Records using your USN or 1st-Year Temporary Student ID.</p>
+                    </div>
+
+                    <form method="POST" action="/register" class="auth-form" id="registerForm">
+                        <div class="form-row">
+                            <div class="form-group col-half">
+                                <label for="full_name"><i class="fa-regular fa-id-badge"></i> Full Name *</label>
+                                <input type="text" id="full_name" name="full_name" class="form-control" th:value="${reg_full_name}" placeholder="Matches official record" required>
+                            </div>
+                            <div class="form-group col-half">
+                                <label for="usn_or_student_id"><i class="fa-solid fa-graduation-cap"></i> USN or Temporary Student ID *</label>
+                                <input type="text" id="usn_or_student_id" name="usn_or_student_id" class="form-control" th:value="${reg_identifier}" placeholder="e.g. 4PM23CS042 or PESITM-TMP-2026-0001" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group col-half">
+                                <label for="department"><i class="fa-solid fa-building-columns"></i> Department *</label>
+                                <input type="text" id="department" name="department" list="deptSuggestions" class="form-control" th:value="${reg_department}" placeholder="e.g. CSE or Computer Science" required>
+                                <datalist id="deptSuggestions">
+                                    <option value="CSE"></option>
+                                    <option value="Computer Science"></option>
+                                    <option value="ISE"></option>
+                                    <option value="Information Science"></option>
+                                    <option value="ECE"></option>
+                                    <option value="Electronics &amp; Communication"></option>
+                                    <option value="ME"></option>
+                                    <option value="Mechanical"></option>
+                                    <option value="EEE"></option>
+                                    <option value="AI &amp; ML"></option>
+                                </datalist>
+                            </div>
+                            <div class="form-group col-half">
+                                <label for="year_of_study"><i class="fa-solid fa-calendar-days"></i> Year of Study *</label>
+                                <select id="year_of_study" name="year_of_study" class="form-control" required>
+                                    <option value="" disabled th:selected="${reg_year == null or #strings.isEmpty(reg_year)}">Select Year...</option>
+                                    <option value="1st Year" th:selected="${reg_year == '1st Year'}">1st Year</option>
+                                    <option value="2nd Year" th:selected="${reg_year == '2nd Year'}">2nd Year</option>
+                                    <option value="3rd Year" th:selected="${reg_year == '3rd Year'}">3rd Year</option>
+                                    <option value="4th Year" th:selected="${reg_year == '4th Year'}">4th Year</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group col-half">
+                                <label for="email"><i class="fa-regular fa-envelope"></i> Official Email *</label>
+                                <input type="email" id="email" name="email" class="form-control" th:value="${reg_email}" placeholder="e.g. student@pesitm.edu" required>
+                            </div>
+                            <div class="form-group col-half">
+                                <label for="phone"><i class="fa-solid fa-phone"></i> Phone Number *</label>
+                                <input type="tel" id="phone" name="phone" class="form-control" th:value="${reg_phone}" placeholder="10-digit registered phone" required>
+                            </div>
+                        </div>
+
+                        <!-- Step 1: Secure Identity Verification against Official Student Records -->
+                        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0.85rem 1rem; margin: 0.5rem 0 0.85rem 0;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <span style="font-size: 0.84rem; font-weight: 600; color: #1e293b;">
+                                    <i class="fa-solid fa-shield-check text-primary"></i> Identity Verification Code *
+                                </span>
+                                <button type="button" id="btnSendVerificationCode" class="btn btn-sm btn-outline-primary" onclick="requestStudentOtp()">
+                                    <i class="fa-solid fa-paper-plane"></i> Verify Details &amp; Get Code
+                                </button>
+                            </div>
+                            <div id="otpStatusBox" style="display: none; margin-top: 0.55rem; font-size: 0.83rem;"></div>
+                            <div class="form-row" style="margin-top: 0.65rem; margin-bottom: 0;">
+                                <div class="form-group col-half" style="margin-bottom: 0;">
+                                    <label for="verification_code">One-Time Code / Admin PIN *</label>
+                                    <input type="text" id="verification_code" name="verification_code" class="form-control" placeholder="6-digit code" required>
+                                </div>
+                                <div class="form-group col-half" style="margin-bottom: 0;">
+                                    <label for="username">Preferred Username (Optional)</label>
+                                    <input type="text" id="username" name="username" class="form-control" th:value="${reg_username}" placeholder="Auto-generated if empty">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group col-half">
+                                <label for="regPassword"><i class="fa-solid fa-lock"></i> Password *</label>
+                                <div class="password-input-group">
+                                    <input type="password" id="regPassword" name="password" class="form-control" placeholder="Min. 6 chars" minlength="6" required>
+                                    <button type="button" class="toggle-password" onclick="togglePasswordVisibility('regPassword', this)" title="Show/Hide">
+                                        <i class="fa-regular fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="form-group col-half">
+                                <label for="confirm_password"><i class="fa-solid fa-check-double"></i> Confirm Password *</label>
+                                <div class="password-input-group">
+                                    <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="Re-enter password" minlength="6" required>
+                                    <button type="button" class="toggle-password" onclick="togglePasswordVisibility('confirm_password', this)" title="Show/Hide">
+                                        <i class="fa-regular fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block btn-lg mt-3">
+                            <i class="fa-solid fa-user-plus"></i> Verify &amp; Create Student Account
+                        </button>
+                    </form>
+
+                    <div class="auth-footer">
+                        <p>Already have an account? <a href="/login">Sign In here</a></p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{base :: footer}"></footer>
+
+    <script>
+        function togglePasswordVisibility(fieldId, btn) {
+            const input = document.getElementById(fieldId);
+            const icon = btn.querySelector('i');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+
+        async function requestStudentOtp() {
+            const box = document.getElementById('otpStatusBox');
+            const payload = {
+                full_name: document.getElementById('full_name').value,
+                usn_or_student_id: document.getElementById('usn_or_student_id').value,
+                department: document.getElementById('department').value,
+                year_of_study: document.getElementById('year_of_study').value,
+                email: document.getElementById('email').value,
+                phone: document.getElementById('phone').value
+            };
+            box.style.display = 'block';
+            box.innerHTML = '<div class="alert alert-info" style="padding:0.45rem 0.7rem; margin:0;">Verifying details against official records...</div>';
+
+            try {
+                const resp = await fetch('/register/request-otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    box.innerHTML = `<div class="alert alert-danger" style="padding:0.45rem 0.7rem; margin:0;"></div>`;
+                    box.firstElementChild.textContent = data.error || 'Verification failed.';
+                    return;
+                }
+                const note = data.otp_preview
+                    ? `Verification code sent to ${data.masked_email}. Local Demo Code: ${data.otp_preview} (Status: ${data.usn_status})`
+                    : `Verification code sent to ${data.masked_email}. (Status: ${data.usn_status})`;
+                box.innerHTML = `<div class="alert alert-success" style="padding:0.45rem 0.7rem; margin:0;"></div>`;
+                box.firstElementChild.textContent = note;
+            } catch (err) {
+                box.innerHTML = '<div class="alert alert-danger" style="padding:0.45rem 0.7rem; margin:0;">Network error requesting verification code.</div>';
+            }
+        }
+    </script>
+</body>
+</html>

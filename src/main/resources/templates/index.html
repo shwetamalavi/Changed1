@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRANSITX - Real Time Bus Tracking and ETA System</title>
+
+    <!-- Google Fonts: Inter, Outfit, Dancing Script -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome 6 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* ========================================= */
+        /* NAVBAR (Clean Brand + Login Only)         */
+        /* ========================================= */
+        .wmb-navbar {
+            background-color: #0b1a37;
+            color: #ffffff;
+            padding: 0.75rem 2.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+            position: relative;
+            z-index: 50;
+        }
+
+        .wmb-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            text-decoration: none;
+            color: #ffffff;
+        }
+
+        .wmb-logo-pin {
+            width: 38px;
+            height: 38px;
+            background: #f59e0b;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
+            flex-shrink: 0;
+        }
+
+        .wmb-logo-pin i {
+            transform: rotate(45deg);
+            color: #0b1a37;
+            font-size: 1.1rem;
+        }
+
+        .wmb-brand-text {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .wmb-brand-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.45rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            line-height: 1.1;
+        }
+
+        .wmb-brand-title span {
+            color: #f59e0b;
+        }
+
+        .wmb-brand-sub {
+            font-size: 0.72rem;
+            color: #94a3b8;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+        }
+
+        .wmb-login-btn {
+            background: #0f2b5c;
+            color: #ffffff;
+            border: 1px solid #1e40af;
+            border-radius: 9999px;
+            padding: 0.5rem 1.45rem;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        }
+
+        .wmb-login-btn:hover {
+            background: #1e40af;
+            color: #ffffff;
+            box-shadow: 0 4px 10px rgba(30, 64, 175, 0.4);
+        }
+
+        /* ========================================= */
+        /* HERO & MAIN CONTAINER                     */
+        /* ========================================= */
+        .hero-section {
+            position: relative;
+            background: linear-gradient(180deg, #e9f3fb 0%, #f1f7fc 40%, #ffffff 85%);
+            flex: 1;
+            padding: 2.25rem 2rem 1rem 2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        /* PESIT Campus building watermark on top right (Spotless without any letters) */
+        .campus-watermark {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 38%;
+            max-width: 440px;
+            height: 220px;
+            background: url('/images/pesit_campus_spotless.png?v=8') no-repeat right top;
+            background-size: cover;
+            opacity: 0.95;
+            mask-image: linear-gradient(to left, rgba(0,0,0,1) 40%, rgba(0,0,0,0) 100%);
+            -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,1) 40%, rgba(0,0,0,0) 100%);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .hero-inner {
+            max-width: 1140px;
+            width: 100%;
+            margin: 0 auto;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Typography */
+        .hero-header {
+            margin-bottom: 2rem;
+            max-width: 750px;
+        }
+
+        .hero-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 3.25rem;
+            font-weight: 900;
+            color: #0b2545;
+            line-height: 1.05;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.2rem;
+        }
+
+        .hero-title span {
+            color: #f59e0b;
+        }
+
+        .hero-swoosh {
+            width: 220px;
+            height: 9px;
+            margin-bottom: 0.65rem;
+            display: block;
+        }
+
+        .hero-subtitle {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #0b2545;
+            margin-bottom: 0.25rem;
+        }
+
+        .hero-tagline {
+            font-size: 0.95rem;
+            color: #475569;
+            font-weight: 500;
+            font-style: italic;
+        }
+
+        /* ========================================= */
+        /* TWO MAIN SECTION CARDS                    */
+        /* ========================================= */
+        .cards-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.85rem;
+            margin-bottom: 2.25rem;
+        }
+
+        .bus-portal-card {
+            background: #ffffff;
+            border-radius: 22px;
+            overflow: hidden;
+            display: flex;
+            min-height: 215px;
+            text-decoration: none;
+            color: inherit;
+            cursor: pointer;
+            box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+            position: relative;
+        }
+
+        .bus-portal-card:hover {
+            transform: translateY(-5px);
+        }
+
+        /* College Bus Card Specifics */
+        .card-college-bus {
+            border: 2.5px solid #38bdf8;
+            background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 60%);
+        }
+
+        .card-college-bus:hover {
+            border-color: #0284c7;
+            box-shadow: 0 16px 36px -6px rgba(2, 132, 199, 0.25);
+        }
+
+        /* School & PU Bus Card Specifics */
+        .card-school-bus {
+            border: 2.5px solid #fde047;
+            background: linear-gradient(135deg, #fefce8 0%, #ffffff 60%);
+        }
+
+        .card-school-bus:hover {
+            border-color: #eab308;
+            box-shadow: 0 16px 36px -6px rgba(234, 179, 8, 0.25);
+        }
+
+        /* Bus visual left side */
+        .card-visual-col {
+            width: 48%;
+            min-height: 215px;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .card-visual-col::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to right, rgba(255,255,255,0) 75%, rgba(255,255,255,0.7) 100%);
+        }
+
+        .card-college-bus .card-visual-col {
+            background-image: url('/images/college_bus_exact.png');
+        }
+
+        .card-school-bus .card-visual-col {
+            background-image: url('/images/school_bus_exact.png');
+        }
+
+        /* Content right side */
+        .card-content-col {
+            flex: 1;
+            padding: 1.45rem 1.4rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .card-icon-badge {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            margin-bottom: 0.65rem;
+            flex-shrink: 0;
+        }
+
+        .card-college-bus .card-icon-badge {
+            background: #0b1a37;
+            color: #ffffff;
+            box-shadow: 0 4px 10px rgba(11, 26, 55, 0.25);
+        }
+
+        .card-school-bus .card-icon-badge {
+            background: #fef08a;
+            color: #0b1a37;
+            border: 2px solid #facc15;
+            box-shadow: 0 4px 10px rgba(234, 179, 8, 0.25);
+        }
+
+        .card-heading {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.55rem;
+            font-weight: 800;
+            color: #0b1a37;
+            margin-bottom: 0.25rem;
+            line-height: 1.15;
+        }
+
+        .card-text {
+            font-size: 0.88rem;
+            color: #475569;
+            margin-bottom: 1.15rem;
+            line-height: 1.4;
+        }
+
+        .card-action-btn {
+            background: #0b1a37;
+            color: #ffffff !important;
+            padding: 0.6rem 1.35rem;
+            border-radius: 9999px;
+            font-weight: 700;
+            font-size: 0.88rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            align-self: flex-start;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(11, 26, 55, 0.25);
+            transition: all 0.2s ease;
+        }
+
+        .card-action-btn:hover {
+            background: #1e3a8a;
+            transform: translateX(3px);
+            box-shadow: 0 6px 16px rgba(11, 26, 55, 0.35);
+        }
+
+        /* 3-Role Shortcuts Row inside each card */
+        .card-roles-row {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            margin-bottom: 1.2rem;
+            z-index: 5;
+            position: relative;
+        }
+
+        .role-shortcut-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.35rem;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .role-shortcut-btn:hover {
+            transform: translateY(-3px);
+        }
+
+        .role-shortcut-circle {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            transition: all 0.2s ease;
+        }
+
+        .card-college-bus .role-shortcut-circle {
+            border-color: #bae6fd;
+            color: #0284c7;
+        }
+
+        .card-college-bus .role-shortcut-btn:hover .role-shortcut-circle {
+            background: #0284c7;
+            color: #ffffff;
+            border-color: #0284c7;
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
+        }
+
+        .card-school-bus .role-shortcut-circle {
+            border-color: #fef08a;
+            color: #ca8a04;
+        }
+
+        .card-school-bus .role-shortcut-btn:hover .role-shortcut-circle {
+            background: #ca8a04;
+            color: #ffffff;
+            border-color: #ca8a04;
+            box-shadow: 0 6px 16px rgba(202, 138, 4, 0.35);
+        }
+
+        .role-shortcut-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #475569;
+            letter-spacing: -0.01em;
+            transition: color 0.2s ease;
+        }
+
+        .role-shortcut-btn:hover .role-shortcut-label {
+            color: #0b1a37;
+        }
+
+        /* ========================================= */
+        /* FLOATING 4-FEATURE STRIP                  */
+        /* ========================================= */
+        .feature-bar {
+            background: #ffffff;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            padding: 1rem 2rem;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.04);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1.25rem;
+            margin-bottom: 1.75rem;
+        }
+
+        .feature-cell {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .feature-icon-bubble {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #0b1a37;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        .feature-name {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #0b1a37;
+        }
+
+        /* ========================================= */
+        /* BOTTOM SLOGAN & WAVES                     */
+        /* ========================================= */
+        .footer-slogan-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1.5rem;
+            width: 100%;
+            margin: 0.5rem auto 1.5rem auto;
+            padding: 0.5rem 1rem;
+            box-sizing: border-box;
+            overflow: visible;
+        }
+
+        .slogan-divider-line {
+            height: 2px;
+            width: 140px;
+            flex-shrink: 1;
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.1) 0%, rgba(15, 38, 92, 0.45) 50%, rgba(245, 158, 11, 0.85) 100%);
+            border-radius: 9999px;
+        }
+
+        .slogan-divider-line.right {
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.85) 0%, rgba(15, 38, 92, 0.45) 50%, rgba(245, 158, 11, 0.1) 100%);
+        }
+
+        .slogan-text {
+            font-family: 'Dancing Script', cursive;
+            font-size: 2.25rem;
+            font-weight: 700;
+            color: #0b2545;
+            letter-spacing: 0.02em;
+            line-height: 1.6;
+            padding: 0.25rem 0.5rem;
+            display: inline-block;
+            white-space: nowrap;
+            overflow: visible;
+        }
+
+        .bottom-wave-banner {
+            width: 100%;
+            height: 48px;
+            background: url('/images/bottom_wave_exact.png') no-repeat center bottom;
+            background-size: cover;
+            margin-top: auto;
+        }
+
+        /* Responsive Mobile Layout */
+        @media (max-width: 900px) {
+            .cards-row {
+                grid-template-columns: 1fr;
+            }
+            .campus-watermark {
+                display: none;
+            }
+            .hero-title {
+                font-size: 2.4rem;
+            }
+            .wmb-navbar {
+                padding: 0.65rem 1rem;
+            }
+            .feature-bar {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 1rem;
+                padding: 1rem;
+            }
+            .slogan-divider-line {
+                width: 35px;
+            }
+            .slogan-text {
+                font-size: 1.65rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================================================== -->
+    <!-- TOP NAVBAR (Branding + Login Only)                   -->
+    <!-- ==================================================== -->
+    <header class="wmb-navbar">
+        <a href="/" class="wmb-brand" title="TRANSITX - Real Time Bus Tracking and ETA System">
+            <div class="wmb-logo-pin">
+                <i class="fa-solid fa-bus"></i>
+            </div>
+            <div class="wmb-brand-text">
+                <div class="wmb-brand-title">TRANSIT<span>X</span></div>
+                <div class="wmb-brand-sub">Real Time Bus Tracking and ETA System</div>
+            </div>
+        </a>
+
+        <div>
+            <!-- If logged in -->
+            <div th:if="${session.user_id != null}" style="display: flex; align-items: center; gap: 0.75rem;">
+                <span style="font-size: 0.85rem; color: #cbd5e1;">
+                    <i class="fa-solid fa-circle-user"></i> <strong th:text="${session.full_name ?: session.username}">User</strong>
+                </span>
+                <a href="/logout" class="wmb-login-btn" style="background: #991b1b; border-color: #ef4444;">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+                </a>
+            </div>
+
+            <!-- If guest -->
+            <div th:if="${session.user_id == null}">
+                <a href="/login" class="wmb-login-btn">
+                    <i class="fa-solid fa-circle-user"></i> Login
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Flash Alerts Container -->
+    <div th:replace="~{base :: alerts}"></div>
+
+    <!-- ==================================================== -->
+    <!-- HERO SECTION WITH CAMPUS & TWO MAIN SECTIONS         -->
+    <!-- ==================================================== -->
+    <main class="hero-section">
+        
+        <!-- Campus building watermark on top right (100% spotless, no letters) -->
+        <div class="campus-watermark"></div>
+
+        <div class="hero-inner">
+
+            <!-- Hero Typography Header -->
+            <div class="hero-header">
+                <h1 class="hero-title">
+                    TRANSIT<span>X</span>
+                </h1>
+                
+                <!-- Golden swoosh line underneath "TRANSITX" -->
+                <svg class="hero-swoosh" viewBox="0 0 220 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M2 7C55 2 165 2 218 7" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round"/>
+                </svg>
+
+                <div class="hero-subtitle">Real Time Bus Tracking and ETA System</div>
+                <div class="hero-tagline">Track &bull; Monitor &bull; Stay Connected</div>
+            </div>
+
+            <!-- ==================================================== -->
+            <!-- TWO MAIN SECTIONS WITH BUS BACKGROUNDS -->
+            <!-- ==================================================== -->
+            <div class="cards-row">
+
+                <!-- SECTION 1: COLLEGE BUS (With PESIT Blue College Bus Background) -->
+                <div class="bus-portal-card card-college-bus" title="Click to open College Bus Sign In Module">
+                    <div class="card-visual-col" onclick="window.location.href='/login'" style="cursor: pointer;"></div>
+                    <div class="card-content-col">
+                        <div onclick="window.location.href='/login'" style="cursor: pointer;">
+                            <div class="card-icon-badge">
+                                <i class="fa-solid fa-graduation-cap"></i>
+                            </div>
+                            <h2 class="card-heading">College Bus</h2>
+                            <p class="card-text">Track your college buses in real time.</p>
+                        </div>
+
+                        <!-- 3 Role Shortcuts: Admin, Driver, Student -->
+                        <div class="card-roles-row">
+                            <a href="/login?role=admin" class="role-shortcut-btn" title="Sign in as Admin">
+                                <div class="role-shortcut-circle">
+                                    <i class="fa-solid fa-gear"></i>
+                                </div>
+                                <span class="role-shortcut-label">Admin</span>
+                            </a>
+                            <a href="/login?role=driver" class="role-shortcut-btn" title="Sign in as Driver">
+                                <div class="role-shortcut-circle">
+                                    <i class="fa-solid fa-id-card"></i>
+                                </div>
+                                <span class="role-shortcut-label">Driver</span>
+                            </a>
+                            <a href="/login?role=student" class="role-shortcut-btn" title="Sign in as Student">
+                                <div class="role-shortcut-circle">
+                                    <i class="fa-solid fa-user-graduate"></i>
+                                </div>
+                                <span class="role-shortcut-label">Student</span>
+                            </a>
+                        </div>
+
+                        <a href="/login" class="card-action-btn">
+                            Explore College Bus &rarr;
+                        </a>
+                    </div>
+                </div>
+
+                <!-- SECTION 2: SCHOOL & PU BUS (With Yellow School Bus Background) -->
+                <div class="bus-portal-card card-school-bus" title="Click to open School & PU Bus Sign In Module">
+                    <div class="card-visual-col" onclick="window.location.href='/school-pu/login'" style="cursor: pointer;"></div>
+                    <div class="card-content-col">
+                        <div onclick="window.location.href='/school-pu/login'" style="cursor: pointer;">
+                            <div class="card-icon-badge">
+                                <i class="fa-solid fa-school"></i>
+                            </div>
+                            <h2 class="card-heading">School &amp; PU Bus</h2>
+                            <p class="card-text">Track your school &amp; PU college buses.</p>
+                        </div>
+
+                        <!-- 3 Role Shortcuts: Admin, Driver, Parent -->
+                        <div class="card-roles-row">
+                            <a href="/school-pu/login?role=admin" class="role-shortcut-btn" title="Sign in as School & PU Admin">
+                                <div class="role-shortcut-circle">
+                                    <i class="fa-solid fa-shield-halved"></i>
+                                </div>
+                                <span class="role-shortcut-label">Admin</span>
+                            </a>
+                            <a href="/school-pu/login?role=driver" class="role-shortcut-btn" title="Sign in as School & PU Driver">
+                                <div class="role-shortcut-circle">
+                                    <i class="fa-solid fa-id-card"></i>
+                                </div>
+                                <span class="role-shortcut-label">Driver</span>
+                            </a>
+                            <a href="/school-pu/login?role=parent" class="role-shortcut-btn" title="Sign in as Parent">
+                                <div class="role-shortcut-circle">
+                                    <i class="fa-solid fa-children"></i>
+                                </div>
+                                <span class="role-shortcut-label">Parent</span>
+                            </a>
+                        </div>
+
+                        <a href="/school-pu/login" class="card-action-btn">
+                            Explore School &amp; PU Bus &rarr;
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ==================================================== -->
+            <!-- FLOATING 4-FEATURE STRIP -->
+            <!-- ==================================================== -->
+            <div class="feature-bar">
+                <div class="feature-cell">
+                    <div class="feature-icon-bubble">
+                        <i class="fa-solid fa-location-dot"></i>
+                    </div>
+                    <span class="feature-name">Live Bus Tracking</span>
+                </div>
+
+                <div class="feature-cell">
+                    <div class="feature-icon-bubble">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <span class="feature-name">Safe &amp; Secure Platform</span>
+                </div>
+
+                <div class="feature-cell">
+                    <div class="feature-icon-bubble">
+                        <i class="fa-solid fa-bell"></i>
+                    </div>
+                    <span class="feature-name">Instant Notifications</span>
+                </div>
+
+                <div class="feature-cell">
+                    <div class="feature-icon-bubble">
+                        <i class="fa-solid fa-chart-line"></i>
+                    </div>
+                    <span class="feature-name">Smart &amp; Reliable</span>
+                </div>
+            </div>
+
+            <!-- ==================================================== -->
+            <!-- SLOGAN CORRECTLY & BEAUTIFULLY PLACED -->
+            <!-- ==================================================== -->
+            <div class="footer-slogan-wrap">
+                <div class="slogan-divider-line"></div>
+                <div class="slogan-text">A Smarter Way to Track Your Bus</div>
+                <div class="slogan-divider-line right"></div>
+            </div>
+
+        </div>
+
+        <!-- Bottom Wave Banner Graphic -->
+        <div class="bottom-wave-banner"></div>
+
+    </main>
+
+</body>
+</html>

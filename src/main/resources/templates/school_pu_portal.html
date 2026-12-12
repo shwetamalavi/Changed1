@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{base :: htmlhead('School & PU Bus Portal - TRANSITX')}"></head>
+<body class="school-pu-portal" style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 50%, #f1f5f9 100%); min-height: 100vh; display: flex; flex-direction: column;">
+
+    <nav th:replace="~{base :: navbar}"></nav>
+    <div th:replace="~{base :: alerts}"></div>
+
+    <main class="main-content" style="flex: 1; padding: 2.5rem 1rem;">
+        <div style="max-width: 1180px; margin: 0 auto;">
+
+            <!-- Back to Home Bar -->
+            <div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                <a href="/" style="display: inline-flex; align-items: center; gap: 0.5rem; color: #047857; text-decoration: none; font-weight: 600; font-size: 0.95rem;">
+                    <i class="fa-solid fa-arrow-left"></i> Back to Main Portal Selection
+                </a>
+                <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                    <a href="/school-pu/login" style="display: inline-flex; align-items: center; gap: 0.45rem; background: #1e40af; color: white; padding: 0.45rem 1rem; border-radius: 9999px; font-size: 0.85rem; font-weight: 700; text-decoration: none; box-shadow: 0 2px 6px rgba(30,64,175,0.25);">
+                        <i class="fa-solid fa-right-to-bracket"></i> School &amp; PU Sign In (Parent / Driver / Admin)
+                    </a>
+                    <span style="background: #059669; color: white; padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 700; text-transform: uppercase;">
+                        <i class="fa-solid fa-shield-halved"></i> Combined Operations
+                    </span>
+                </div>
+            </div>
+
+            <!-- Header Section -->
+            <div style="text-align: center; margin-bottom: 2.5rem;">
+                <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: #d1fae5; color: #065f46; padding: 0.4rem 1.1rem; border-radius: 9999px; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.75rem;">
+                    <i class="fa-solid fa-school"></i> PES Vidya Mandir School &amp; PU College
+                </div>
+                <h1 style="font-size: 2.4rem; font-weight: 800; color: #064e3b; margin-bottom: 0.5rem; font-family: 'Outfit', sans-serif;">
+                    School &amp; PU Bus Portal
+                </h1>
+                <p style="font-size: 1.05rem; color: #475569; max-width: 700px; margin: 0 auto;">
+                    One unified system for school students, PU college students, bus drivers, parents, and transport administrators.
+                </p>
+            </div>
+
+            <!-- THREE CORE MODULES -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 1.75rem; margin-bottom: 2.5rem;">
+
+                <!-- MODULE 1: ADMIN -->
+                <div onclick="window.location.href='/school-pu/admin/dashboard'" style="cursor: pointer; background: #ffffff; border-radius: 20px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08); border: 1px solid #e2e8f0; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s ease;">
+                    <div style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: white; padding: 1.5rem;">
+                        <div style="width: 50px; height: 50px; background: rgba(255,255,255,0.15); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 0.75rem;">
+                            <i class="fa-solid fa-user-shield"></i>
+                        </div>
+                        <h2 style="font-size: 1.35rem; font-weight: 700; color: #ffffff; margin: 0 0 0.25rem 0;">1. Admin Module</h2>
+                        <span style="color: #94a3b8; font-size: 0.85rem;">Fleet, Driver, Student &amp; Parent Control</span>
+                    </div>
+
+                    <div style="padding: 1.5rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                        <ul style="list-style: none; padding: 0; margin: 0 0 1.5rem 0; color: #334155; font-size: 0.88rem; line-height: 1.7;">
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Manage School &amp; PU Buses with Category tag</li>
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Register drivers, students and parents</li>
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Link parent accounts to child with timings</li>
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Live interactive fleet tracking map</li>
+                        </ul>
+
+                        <div>
+                            <a href="/school-pu/admin/dashboard" onclick="event.stopPropagation();" class="btn" style="display: block; width: 100%; text-align: center; padding: 0.75rem 1rem; border-radius: 10px; background: #1e293b; color: #ffffff; font-weight: 700; text-decoration: none;">
+                                <i class="fa-solid fa-gauge-high" style="margin-right: 0.4rem;"></i> Open Admin Dashboard
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODULE 2: DRIVER -->
+                <div onclick="window.location.href='/school-pu/driver/dashboard'" style="cursor: pointer; background: #ffffff; border-radius: 20px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08); border: 1px solid #e2e8f0; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s ease;">
+                    <div style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: white; padding: 1.5rem;">
+                        <div style="width: 50px; height: 50px; background: rgba(255,255,255,0.15); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 0.75rem;">
+                            <i class="fa-solid fa-id-card"></i>
+                        </div>
+                        <h2 style="font-size: 1.35rem; font-weight: 700; color: #ffffff; margin: 0 0 0.25rem 0;">2. Driver Module</h2>
+                        <span style="color: #bae6fd; font-size: 0.85rem;">Bilingual Console (English &amp; ಕನ್ನಡ)</span>
+                    </div>
+
+                    <div style="padding: 1.5rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                        <ul style="list-style: none; padding: 0; margin: 0 0 1.5rem 0; color: #334155; font-size: 0.88rem; line-height: 1.7;">
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Identifies assigned bus as School or PU College</li>
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> English and ಕನ್ನಡ (Kannada) switchable</li>
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Smartphone real-time GPS broadcasting</li>
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Clear Start Trip &amp; Stop Trip buttons</li>
+                        </ul>
+
+                        <div>
+                            <a href="/school-pu/driver/dashboard" onclick="event.stopPropagation();" class="btn" style="display: block; width: 100%; text-align: center; padding: 0.75rem 1rem; border-radius: 10px; background: #0284c7; color: #ffffff; font-weight: 700; text-decoration: none;">
+                                <i class="fa-solid fa-mobile-screen" style="margin-right: 0.4rem;"></i> Open Driver Console
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODULE 3: PARENT -->
+                <div onclick="window.location.href='/school-pu/parent/dashboard'" style="cursor: pointer; background: #ffffff; border-radius: 20px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08); border: 2px solid #10b981; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s ease;">
+                    <div style="background: linear-gradient(135deg, #059669 0%, #047857 100%); color: white; padding: 1.5rem;">
+                        <div style="width: 50px; height: 50px; background: rgba(255,255,255,0.15); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 0.75rem;">
+                            <i class="fa-solid fa-children"></i>
+                        </div>
+                        <h2 style="font-size: 1.35rem; font-weight: 700; color: #ffffff; margin: 0 0 0.25rem 0;">3. Parent Module</h2>
+                        <span style="color: #a7f3d0; font-size: 0.85rem;">Strict Privacy Child &amp; Bus Tracking</span>
+                    </div>
+
+                    <div style="padding: 1.5rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                        <ul style="list-style: none; padding: 0; margin: 0 0 1.5rem 0; color: #334155; font-size: 0.88rem; line-height: 1.7;">
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Displays linked child (School or PU College)</li>
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Tracks only assigned child's bus (Strict privacy)</li>
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Live interactive map with upcoming stop &amp; ETA</li>
+                            <li><i class="fa-solid fa-check-circle" style="color: #10b981; margin-right: 0.5rem;"></i> Pickup &amp; drop timings and driver call button</li>
+                        </ul>
+
+                        <div>
+                            <a href="/school-pu/parent/dashboard" onclick="event.stopPropagation();" class="btn" style="display: block; width: 100%; text-align: center; padding: 0.75rem 1rem; border-radius: 10px; background: #059669; color: #ffffff; font-weight: 700; text-decoration: none;">
+                                <i class="fa-solid fa-map-location-dot" style="margin-right: 0.4rem;"></i> Open Parent Portal
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- QUICK DEMO LOGINS -->
+            <div style="background: #ffffff; border-radius: 16px; padding: 1.5rem; border: 1px solid #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <h3 style="font-size: 1.1rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0;">
+                            <i class="fa-solid fa-bolt" style="color: #eab308;"></i> One-Click School &amp; PU Demo Logins
+                        </h3>
+                        <p style="margin: 0; font-size: 0.85rem; color: #64748b;">Instantly sign in with pre-configured School &amp; PU test accounts to test all modules:</p>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                    <!-- School Parent -->
+                    <form method="POST" action="/login" style="margin: 0;">
+                        <input type="hidden" name="username" value="schoolparent">
+                        <input type="hidden" name="password" value="parent123">
+                        <button type="submit" class="btn btn-sm" style="background: #ecfdf5; border: 1px solid #10b981; color: #047857; font-weight: 600; padding: 0.5rem 0.85rem; border-radius: 8px; cursor: pointer;">
+                            <i class="fa-solid fa-child"></i> School Parent (Aarav, 5th Std)
+                        </button>
+                    </form>
+
+                    <!-- PU Parent -->
+                    <form method="POST" action="/login" style="margin: 0;">
+                        <input type="hidden" name="username" value="puparent">
+                        <input type="hidden" name="password" value="parent123">
+                        <button type="submit" class="btn btn-sm" style="background: #f0fdf4; border: 1px solid #22c55e; color: #15803d; font-weight: 600; padding: 0.5rem 0.85rem; border-radius: 8px; cursor: pointer;">
+                            <i class="fa-solid fa-user-graduate"></i> PU Parent (Ananya, 1st PUC)
+                        </button>
+                    </form>
+
+                    <!-- School Driver -->
+                    <form method="POST" action="/login" style="margin: 0;">
+                        <input type="hidden" name="username" value="schooldriver">
+                        <input type="hidden" name="password" value="driver123">
+                        <button type="submit" class="btn btn-sm" style="background: #e0f2fe; border: 1px solid #0284c7; color: #0369a1; font-weight: 600; padding: 0.5rem 0.85rem; border-radius: 8px; cursor: pointer;">
+                            <i class="fa-solid fa-id-card"></i> School Driver (Raghavendra)
+                        </button>
+                    </form>
+
+                    <!-- PU Driver -->
+                    <form method="POST" action="/login" style="margin: 0;">
+                        <input type="hidden" name="username" value="pudriver">
+                        <input type="hidden" name="password" value="driver123">
+                        <button type="submit" class="btn btn-sm" style="background: #e0e7ff; border: 1px solid #6366f1; color: #4338ca; font-weight: 600; padding: 0.5rem 0.85rem; border-radius: 8px; cursor: pointer;">
+                            <i class="fa-solid fa-id-badge"></i> PU Driver (Basavaraj)
+                        </button>
+                    </form>
+
+                    <!-- Admin Sign In Link (Approved Admins Only - No 1-Click Bypass) -->
+                    <a href="/login?role=admin" class="btn btn-sm" style="background: #f1f5f9; border: 1px solid #64748b; color: #1e293b; font-weight: 600; padding: 0.5rem 0.85rem; border-radius: 8px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.4rem;">
+                        <i class="fa-solid fa-shield-halved"></i> Administrator Sign In
+                    </a>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer th:replace="~{base :: footer}"></footer>
+
+</body>
+</html>

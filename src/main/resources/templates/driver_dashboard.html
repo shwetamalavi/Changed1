@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{base :: htmlhead('Driver Console')}"></head>
+<body>
+
+    <nav th:replace="~{base :: navbar}"></nav>
+    <div th:replace="~{base :: alerts}"></div>
+
+    <main class="main-content">
+        <div class="dashboard-container driver-console">
+
+            <!-- Header / Driver Welcome Banner -->
+            <header class="driver-header-banner">
+                <div class="driver-profile-brief">
+                    <div class="driver-avatar-icon">
+                        <i class="fa-solid fa-id-card"></i>
+                    </div>
+                    <div>
+                        <h2><span data-i18n="driver_console_prefix">Driver Console: </span><span th:text="${driver.fullName}">Ramesh Kumar</span></h2>
+                        <div class="driver-meta">
+                            <span><i class="fa-solid fa-file-contract"></i> <span data-i18n="license">License: </span><span class="font-mono" th:text="${driver.licenseNumber}">KA-05</span></span>
+                            <span><i class="fa-solid fa-phone"></i> <span data-i18n="phone">Phone: </span><span class="font-mono" th:text="${driver.phone}">9876543210</span></span>
+                            <span><i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="experience">Experience: </span><span th:text="${driver.experienceYears}">5</span> <span data-i18n="years">Years</span></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span th:if="${is_school_pu}" class="badge badge-primary badge-lg" th:text="${bus_category_label ?: 'School &amp; PU Bus'}">School &amp; PU Bus</span>
+                    <!-- Bilingual Language Toggle Button -->
+                    <button type="button" id="driverLangToggleBtn" class="driver-lang-btn" onclick="toggleDriverLanguage()" title="Change Language / ಭಾಷೆ ಬದಲಾಯಿಸಿ">
+                        <i class="fa-solid fa-globe"></i> ಭಾಷೆ: <strong>ಕನ್ನಡ</strong>
+                    </button>
+
+                    <span th:if="${active_trip != null}" class="badge badge-success badge-lg pulse-badge" id="driverTripStatusBadge" data-i18n="trip_in_progress">
+                        <i class="fa-solid fa-circle-dot"></i> Trip In Progress
+                    </span>
+                    <span th:if="${active_trip == null}" class="badge badge-secondary badge-lg" id="driverTripStatusBadge" data-i18n="off_duty">
+                        <i class="fa-solid fa-circle"></i> Off Duty / Ready
+                    </span>
+                </div>
+            </header>
+
+            <div class="driver-grid">
+
+                <!-- Column 1: Trip Control Card -->
+                <div class="driver-card">
+                    <!-- Case A: No Active Trip -> Show Assigned Route, Assigned Bus, Ordered Stops & 1-Click Start Trip -->
+                    <div th:if="${active_trip == null}">
+                        <div class="card-header-styled">
+                            <div class="header-icon"><i class="fa-solid fa-clipboard-check"></i></div>
+                            <h3>Daily Assigned Duty &amp; Route</h3>
+                            <span th:if="${driver.assignedRouteId != null and driver.assignedBusId != null}" class="badge badge-primary">Admin Assigned</span>
+                            <span th:if="${driver.assignedRouteId == null or driver.assignedBusId == null}" class="badge badge-warning">Not Assigned</span>
+                        </div>
+                        <div class="card-body">
+                            <!-- Only when Admin has assigned BOTH Route & Bus -->
+                            <div th:if="${driver.assignedRouteId != null and driver.assignedBusId != null}">
+                                <div class="assigned-route-banner p-3 mb-3" style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <span class="badge bg-primary text-white font-semibold">ASSIGNED ROUTE</span>
+                                        <span class="badge bg-light text-dark border">
+                                            <i class="fa-regular fa-clock text-primary me-1"></i>
+                                            <span th:text="${driver.assignedDepartureTime != null ? driver.assignedDepartureTime : '08:00 AM'}">08:00 AM</span>
+                                            ➔
+                                            <span th:text="${driver.assignedArrivalTime != null ? driver.assignedArrivalTime : '09:00 AM'}">09:00 AM</span>
+                                        </span>
+                                    </div>
+                                    <h4 class="text-primary mb-1 font-bold" th:text="${driver.assignedRouteName}">Route 1: Shivamogga KSRTC to PESITM Campus</h4>
+                                    <div class="text-muted small">
+                                        <span><strong>Starting Point:</strong> <span th:text="${driver.assignedStartingPoint}">Majestic</span></span>
+                                        <i class="fa-solid fa-arrow-right-long mx-2 text-muted"></i>
+                                        <span><strong>Destination:</strong> <span th:text="${driver.assignedDestination}">PESITM Campus</span></span>
+                                    </div>
+                                </div>
+
+                                <!-- Assigned Bus Details Card -->
+                                <div class="assigned-bus-box p-3 mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                                    <div class="d-flex align-items-center justify-content-between mb-1">
+                                        <span class="text-muted small font-semibold"><i class="fa-solid fa-bus text-primary me-1"></i> ASSIGNED BUS DETAILS</span>
+                                        <span th:if="${driver.assignedBusId != null}" class="badge bg-success-subtle text-success border border-success-subtle">Ready For Trip</span>
+                                        <span th:if="${driver.assignedBusId == null}" class="badge bg-warning-subtle text-warning border border-warning-subtle">Bus Pending</span>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-3 mt-1" th:if="${driver.assignedBusId != null}">
+                                        <div>
+                                            <div class="font-mono font-bold text-dark fs-5" th:text="${driver.assignedBusNumber}">KA-14-PES-101</div>
+                                            <small class="text-muted" th:text="${driver.assignedBusName != null ? driver.assignedBusName : 'College Fleet'}">PESITM Express</small>
+                                        </div>
+                                        <div class="ms-auto text-end">
+                                            <span class="badge bg-light text-dark border px-2 py-1">
+                                                <i class="fa-solid fa-users me-1 text-muted"></i>
+                                                <span th:text="${driver.assignedBusCapacity != null ? driver.assignedBusCapacity : '50'}">50</span> Seats
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="text-muted small mt-1" th:if="${driver.assignedBusId == null}">
+                                        No bus has been assigned to this route yet by the Transport Admin.
+                                    </div>
+                                </div>
+
+                                <!-- Stops in Correct Order -->
+                                <div class="assigned-stops-box mb-3">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <strong class="text-dark small"><i class="fa-solid fa-signs-post text-primary me-1"></i> Bus Stops (In Sequential Order)</strong>
+                                        <span class="badge badge-outline" th:text="${#lists.size(assigned_route_stops)} + ' Stops'">0 Stops</span>
+                                    </div>
+                                    <div class="table-responsive" style="max-height: 220px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px;">
+                                        <table class="table table-sm table-striped mb-0" style="font-size: 0.85rem;">
+                                            <thead class="table-light sticky-top">
+                                                <tr>
+                                                    <th style="width: 45px;" class="text-center">#</th>
+                                                    <th>Stop Name</th>
+                                                    <th>GPS Coordinates</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr th:each="s, iter : ${assigned_route_stops}">
+                                                    <td class="text-center font-bold text-primary" th:text="${s.stopOrder != null ? s.stopOrder : iter.count}">1</td>
+                                                    <td class="font-semibold" th:text="${s.stopName}">Majestic</td>
+                                                    <td class="font-mono text-muted small" th:text="${s.latitude + ', ' + s.longitude}">13.9289, 75.5680</td>
+                                                </tr>
+                                                <tr th:if="${#lists.isEmpty(assigned_route_stops)}">
+                                                    <td colspan="3" class="text-center text-muted py-2">No stops listed for this route yet.</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="form-group mb-3">
+                                    <label for="assignedTripNotes" class="small text-muted mb-1">
+                                        <i class="fa-regular fa-note-sticky"></i> Journey Remarks / Shift Notes (Optional)
+                                    </label>
+                                    <input type="text" id="assignedTripNotes" class="form-control" placeholder="e.g. Morning Pickup Shift" value="Scheduled Morning Shift">
+                                </div>
+
+                                <div class="gps-notice-box mb-3">
+                                    <i class="fa-solid fa-satellite"></i>
+                                    <div>
+                                        <strong>GPS Tracking Notice:</strong>
+                                        <span>Clicking Start Trip will request browser location access and start broadcasting live GPS coordinates to students in real-time.</span>
+                                    </div>
+                                </div>
+
+                                <!-- 1-Click Start Trip Button (Admin Assigned Bus & Route Only) -->
+                                <button type="button" id="btnStartAssignedTrip" class="btn btn-success btn-block btn-lg btn-start-trip-driver"
+                                        onclick="startAssignedTrip()">
+                                    <i class="fa-solid fa-play"></i>
+                                    <span>Start Trip &amp; Begin GPS Broadcasting</span>
+                                </button>
+                            </div>
+
+                            <!-- When Admin has NOT assigned Bus and/or Route: show Not Assigned (no manual selection allowed) -->
+                            <div th:if="${driver.assignedRouteId == null or driver.assignedBusId == null}">
+                                <div class="alert alert-warning mb-3">
+                                    <i class="fa-solid fa-circle-exclamation me-2"></i>
+                                    <strong>Not Assigned:</strong>
+                                    <p class="mb-0 small">Admin has not assigned a bus and route to your driver profile yet. Drivers cannot select a bus, starting location, or destination manually.</p>
+                                </div>
+
+                                <div class="p-3 rounded-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                                        <span class="small text-muted fw-semibold"><i class="fa-solid fa-bus text-primary me-1"></i> Assigned Bus</span>
+                                        <span th:if="${driver.assignedBusId != null}" class="font-mono fw-bold text-dark"
+                                              th:text="${driver.assignedBusNumber + ' (' + (driver.assignedBusName ?: 'Fleet') + ')'}">KA-14-PES-101</span>
+                                        <span th:if="${driver.assignedBusId == null}" class="badge badge-secondary">Not Assigned</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center pt-2">
+                                        <span class="small text-muted fw-semibold"><i class="fa-solid fa-route text-primary me-1"></i> Assigned Route</span>
+                                        <span th:if="${driver.assignedRouteId != null}" class="fw-semibold text-primary"
+                                              th:text="${driver.assignedRouteName}">Route 1</span>
+                                        <span th:if="${driver.assignedRouteId == null}" class="badge badge-secondary">Not Assigned</span>
+                                    </div>
+                                </div>
+
+                                <div class="text-center text-muted small mt-3">
+                                    <i class="fa-solid fa-user-shield me-1"></i> Please contact Transport Admin to assign your bus and route.
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Case B: Active Trip Running -> Show Ongoing Trip Stats & End Trip Button -->
+                    <div th:if="${active_trip != null}">
+                        <div class="card-header-styled bg-active">
+                            <div class="header-icon"><i class="fa-solid fa-satellite-dish"></i></div>
+                            <h3>Active Trip Controller</h3>
+                            <span th:if="${is_broadcaster_owner}" class="badge badge-success pulse-badge">Live GPS Broadcasting</span>
+                            <span th:if="${!is_broadcaster_owner}" class="badge badge-warning">Mirror Mode (Read-Only)</span>
+                        </div>
+                        <div class="card-body">
+                            <div th:if="${is_broadcaster_owner}" class="alert alert-info mb-3" style="font-size: 0.85rem;">
+                                <i class="fa-solid fa-mobile-screen-button me-2"></i>
+                                <strong>Keep Screen On:</strong> Keep this page open with your phone screen ON during the trip so GPS coordinates stream continuously.
+                                <div id="wakeLockStatusText" class="small text-primary fw-semibold mt-1">
+                                    <i class="fa-solid fa-sun me-1"></i> Requesting Screen Wake Lock...
+                                </div>
+                            </div>
+                            <div th:if="${!is_broadcaster_owner}" class="alert alert-warning mb-3" style="font-size: 0.85rem;">
+                                <i class="fa-solid fa-shield-halved me-2"></i>
+                                <strong>Active GPS Broadcaster Already Running:</strong> Another phone/browser session started this trip and holds GPS broadcast ownership. This device is mirroring coordinates from the server and will NOT overwrite the driver's live location.
+                            </div>
+                            <div class="active-trip-summary">
+                                <div class="summary-item">
+                                    <span class="summary-label">Assigned Bus</span>
+                                    <span class="summary-val font-bold text-primary" th:text="${active_trip.busNumber}">KA-05</span>
+                                    <small class="text-muted" th:text="${active_trip.busName}">PESIT Express</small>
+                                </div>
+                                <div class="summary-item">
+                                    <span class="summary-label">Route</span>
+                                    <span class="summary-val font-semibold" th:text="${active_trip.routeName}">Route 1</span>
+                                    <small class="text-muted" th:text="${active_trip.source + ' ➔ ' + active_trip.destination}">Source ➔ Dest</small>
+                                </div>
+                                <div class="summary-item">
+                                    <span class="summary-label">Started At</span>
+                                    <span class="summary-val font-mono" th:text="${active_trip.startTime}">Timestamp</span>
+                                </div>
+                            </div>
+
+                            <!-- Sequenced Stops for Active Trip -->
+                            <div class="active-stops-preview mt-3 mb-3" th:if="${not #lists.isEmpty(active_trip_stops)}">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <strong class="text-dark small"><i class="fa-solid fa-signs-post text-primary me-1"></i> Route Stops Progression</strong>
+                                    <span class="badge badge-outline" th:text="${#lists.size(active_trip_stops)} + ' Stops'">0 Stops</span>
+                                </div>
+                                <div class="table-responsive" style="max-height: 180px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px;">
+                                    <table class="table table-sm table-striped mb-0" style="font-size: 0.82rem;">
+                                        <thead class="table-light sticky-top">
+                                            <tr>
+                                                <th style="width: 40px;" class="text-center">#</th>
+                                                <th>Stop Name</th>
+                                                <th>Coordinates</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr th:each="s, iter : ${active_trip_stops}">
+                                                <td class="text-center font-bold text-primary" th:text="${s.stopOrder != null ? s.stopOrder : iter.count}">1</td>
+                                                <td th:text="${s.stopName}">Stop</td>
+                                                <td class="font-mono text-muted small" th:text="${s.latitude + ', ' + s.longitude}">13.9xxx, 75.5xxx</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="divider my-3"></div>
+
+                            <!-- End Trip Action -->
+                            <button type="button" class="btn btn-danger btn-block btn-lg btn-stop-trip-driver"
+                                    th:data-trip-id="${active_trip.id}"
+                                    onclick="handleStopTrip(this.getAttribute('data-trip-id'))">
+                                <i class="fa-solid fa-stop"></i> End Trip &amp; Conclude Broadcast
+                            </button>
+                            <p class="text-center text-muted small mt-2">
+                                Clicking End Trip will stop GPS broadcasting, conclude shift in database, and mark the bus as completed.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Column 2: GPS Telemetry & Smartphone Diagnostic Monitor -->
+                <div class="driver-card">
+                    <div class="card-header-styled">
+                        <div class="header-icon"><i class="fa-solid fa-location-crosshairs"></i></div>
+                        <h3 data-i18n="gps_telemetry_monitor">GPS Telemetry Monitor</h3>
+                        <span id="gpsConnectionStatus" class="badge badge-secondary" data-i18n="disp_status_idle">Idle</span>
+                    </div>
+                    <div class="card-body">
+
+                        <!-- Real-Time Telemetry Counters -->
+                        <div class="telemetry-grid">
+                            <div class="telemetry-metric">
+                                <span class="metric-title"><i class="fa-solid fa-arrows-up-down"></i> <span data-i18n="latitude">Latitude</span></span>
+                                <span class="metric-number font-mono" id="dispGpsLat">--.------</span>
+                            </div>
+                            <div class="telemetry-metric">
+                                <span class="metric-title"><i class="fa-solid fa-arrows-left-right"></i> <span data-i18n="longitude">Longitude</span></span>
+                                <span class="metric-number font-mono" id="dispGpsLon">--.------</span>
+                            </div>
+                            <div class="telemetry-metric">
+                                <span class="metric-title"><i class="fa-solid fa-gauge"></i> <span data-i18n="speed">Speed</span></span>
+                                <span class="metric-number" id="dispGpsSpeed">0.0 <small>km/h</small></span>
+                            </div>
+                            <div class="telemetry-metric">
+                                <span class="metric-title"><i class="fa-solid fa-bullseye"></i> <span data-i18n="accuracy">Accuracy</span></span>
+                                <span class="metric-number" id="dispGpsAccuracy">&plusmn; -- <small>m</small></span>
+                            </div>
+                        </div>
+
+                        <!-- Human-Readable Current Location Card -->
+                        <div id="driverAddressCard" class="p-3 mt-3 mb-3 rounded-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i class="fa-solid fa-location-dot text-danger"></i>
+                                <span class="small fw-bold text-uppercase text-muted" style="letter-spacing: 0.04em;">Current Location</span>
+                            </div>
+                            <div id="dispDriverShortLoc" class="fw-bold" style="color: #0f172a; font-size: 0.98rem;">Waiting for GPS location...</div>
+                            <div id="dispDriverFullAddr" class="small text-muted mt-1" style="line-height: 1.35;">Street, area, city, state, and pin code will appear here once GPS locks.</div>
+                            <div id="dispDriverNearestStop" class="small text-primary fw-semibold mt-1" style="display: none;"></div>
+                        </div>
+
+                        <!-- GPS Status Message Log -->
+                        <div class="gps-log-container">
+                            <div class="log-header">
+                                <span><i class="fa-solid fa-tower-broadcast"></i> <span data-i18n="gps_broadcast_log">GPS Broadcast Log</span></span>
+                                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                    <span id="dispGpsLastUpdated" class="small text-muted ms-2 font-mono">Last Update: --</span>
+                                    <span id="dispPointsCount" class="badge badge-outline">0 Points Sent</span>
+                                </div>
+                            </div>
+                            <div id="gpsStatusMessage" class="gps-log-message">
+                                <span th:if="${active_trip != null}" data-i18n="gps_requesting_stream">Requesting device GPS stream...</span>
+                                <span th:if="${active_trip == null}" data-i18n="gps_standing_by">No active trip. GPS telemetry sender is standing by.</span>
+                            </div>
+                            <div id="firebaseSyncStatus" class="small mt-2 text-muted">
+                                <i class="fa-solid fa-cloud"></i> Sync Status: Standby
+                            </div>
+                        </div>
+
+                        <!-- GPS Error Banner (shown if permission denied or GPS turned off) -->
+                        <div id="driverGpsError" class="alert alert-danger mt-3" style="display: none;">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            <div>
+                                <strong data-i18n="gps_signal_warning">GPS Signal Warning:</strong>
+                                <p id="driverGpsErrorText" data-i18n="gps_error_default">Device GPS is unavailable or access was denied.</p>
+                            </div>
+                        </div>
+
+                        <div th:if="${active_trip != null}" class="simulation-helper-box mt-4">
+                            <div class="sim-header">
+                                <span class="font-semibold"><i class="fa-solid fa-laptop-code"></i> <span data-i18n="presentation_simulator">Presentation Simulator</span></span>
+                                <small class="text-muted" data-i18n="presentation_simulator_sub">For testing when indoors or moving GPS hardware is not available</small>
+                            </div>
+                            <p class="small text-muted mb-2" data-i18n="presentation_simulator_desc">
+                                Simulate moving along the Shivamogga Sagar Road PESITM route to demonstrate live student map updates in front of evaluators.
+                            </p>
+                            <div class="sim-buttons">
+                                <button type="button" id="btnToggleSim" class="btn btn-outline-primary btn-sm" onclick="toggleSimulation()">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> <span id="simBtnText" data-i18n="btn_start_sim">Start Presentation Simulation</span>
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Previous Trips History Card -->
+            <div class="driver-card mt-4">
+                <div class="card-header-styled">
+                    <div class="header-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                    <h3 data-i18n="recent_history_title">My Recent Journey History</h3>
+                    <span class="badge badge-outline" data-i18n="last_5_trips">Last 5 Trips</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th data-i18n="th_trip_id">Trip ID</th>
+                                <th data-i18n="th_bus">Bus</th>
+                                <th data-i18n="th_route">Route</th>
+                                <th data-i18n="th_started">Started</th>
+                                <th data-i18n="th_ended">Ended</th>
+                                <th data-i18n="th_status">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="rt : ${recent_trips}">
+                                <td><span class="font-mono font-bold" th:text="'#' + ${rt.id}">#1</span></td>
+                                <td>
+                                    <strong class="font-mono" th:text="${rt.busNumber}">KA-05</strong>
+                                    <div class="text-muted small" th:text="${rt.busName}">Fleet Name</div>
+                                </td>
+                                <td>
+                                    <span class="text-primary font-semibold" th:text="${rt.routeName}">Route 1</span>
+                                    <div class="text-muted small" th:text="${rt.source + ' -> ' + rt.destination}">Src -> Dst</div>
+                                </td>
+                                <td><span class="font-mono small" th:text="${rt.startTime}">Start</span></td>
+                                <td>
+                                    <span th:if="${rt.endTime != null}" class="font-mono small" th:text="${rt.endTime}">End</span>
+                                    <span th:if="${rt.endTime == null}" class="badge badge-success pulse-badge" data-i18n="status_active">Active</span>
+                                </td>
+                                <td>
+                                    <span th:if="${rt.status == 'completed'}" class="badge badge-secondary" data-i18n="status_completed">Completed</span>
+                                    <span th:if="${rt.status == 'active'}" class="badge badge-success pulse-badge" data-i18n="status_active">Active</span>
+                                    <span th:if="${rt.status == 'cancelled'}" class="badge badge-danger" data-i18n="status_cancelled">Cancelled</span>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(recent_trips)}">
+                                <td colspan="6" class="text-center py-4 text-muted" data-i18n="no_trips_found">No trip records found for this driver profile.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer th:replace="~{base :: footer}"></footer>
+
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        window.ACTIVE_TRIP = /*[[${active_trip != null ? active_trip : null}]]*/ null;
+        window.IS_BROADCASTER_OWNER = /*[[${is_broadcaster_owner != null ? is_broadcaster_owner : false}]]*/ false;
+        window.BROADCASTER_SESSION_ID = /*[[${broadcaster_session_id}]]*/ null;
+        window.ACTIVE_TRIP_STOPS = /*[[${active_trip_stops != null ? active_trip_stops : {}}]]*/ [];
+        window.ASSIGNED_BUS_ID = /*[[${driver.assignedBusId}]]*/ null;
+        window.ASSIGNED_ROUTE_ID = /*[[${driver.assignedRouteId}]]*/ null;
+
+        async function startAssignedTrip() {
+            const busId = window.ASSIGNED_BUS_ID;
+            const routeId = window.ASSIGNED_ROUTE_ID;
+            const notes = document.getElementById('assignedTripNotes') ? document.getElementById('assignedTripNotes').value : 'Scheduled Shift';
+
+            if (!busId || !routeId) {
+                alert('No bus/route is assigned to your driver account yet. Please contact transport administrator.');
+                return;
+            }
+
+            const btnStart = document.getElementById('btnStartAssignedTrip');
+            if (btnStart) {
+                btnStart.disabled = true;
+                btnStart.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Initializing GPS & Trip...';
+            }
+
+            try {
+                // Warm up / request browser GPS permission inside user gesture without blocking trip start
+                if ('geolocation' in navigator) {
+                    try {
+                        navigator.geolocation.getCurrentPosition(() => {}, () => {}, { enableHighAccuracy: true, timeout: 2500, maximumAge: 10000 });
+                    } catch (e) {}
+                }
+                const response = await fetch('/driver/start-trip', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        bus_id: parseInt(busId),
+                        route_id: parseInt(routeId),
+                        notes: notes
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success || data.conflict) {
+                    if (data.conflict) alert(data.error);
+                    window.location.reload();
+                } else {
+                    alert('Error starting trip: ' + (data.error || 'Server error'));
+                    if (btnStart) {
+                        btnStart.disabled = false;
+                        btnStart.innerHTML = '<i class="fa-solid fa-play"></i> Start Trip &amp; Begin GPS Broadcasting';
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Network error communicating with server.');
+                if (btnStart) {
+                    btnStart.disabled = false;
+                    btnStart.innerHTML = '<i class="fa-solid fa-play"></i> Start Trip &amp; Begin GPS Broadcasting';
+                }
+            }
+        }
+        window.startAssignedTrip = startAssignedTrip;
+        /*]]>*/
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+    <script src="/js/location_label.js?v=60"></script>
+    <script src="/js/firebase_gps_sync.js?v=71"></script>
+    <script src="/js/driver_i18n.js?v=60"></script>
+    <script src="/js/driver_gps.js?v=73"></script>
+</body>
+</html>

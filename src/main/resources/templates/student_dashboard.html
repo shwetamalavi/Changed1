@@ -1,0 +1,2325 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRANSITX-Real-Time bus Tracking and ETA System</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="/css/style.css">
+
+    <!-- Leaflet CSS for OpenStreetMap -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+    <style>
+        /* ========================================================= */
+        /* WHERE IS MY TRAIN STYLE: TRANSITX BUS FINDER WIDGET       */
+        /* ========================================================= */
+        .wmt-card-container {
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+            border: 1px solid #d1d5db;
+            overflow: visible;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .wmt-header-bar {
+            background: #1565c0;
+            color: #ffffff;
+            padding: 0.85rem 1.4rem;
+            border-radius: 11px 11px 0 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .wmt-header-left {
+            display: flex;
+            align-items: center;
+            gap: 1.1rem;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .wmt-menu-btn, .wmt-mic-btn {
+            background: transparent;
+            border: none;
+            color: #ffffff;
+            font-size: 1.25rem;
+            cursor: pointer;
+            padding: 0.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background 0.2s ease;
+        }
+
+        .wmt-menu-btn:hover, .wmt-mic-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .wmt-header-title {
+            font-family: 'Inter', sans-serif;
+            font-size: 1.18rem;
+            font-weight: 600;
+            color: #ffffff;
+            margin: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: -0.01em;
+        }
+
+        .wmt-card-body {
+            background: #ffffff;
+            padding: 0;
+            border-radius: 0 0 11px 11px;
+        }
+
+        .wmt-action-strip {
+            border-radius: 0 0 11px 11px;
+            overflow: hidden;
+        }
+
+        .wmt-route-box {
+            display: flex;
+            align-items: center;
+            position: relative;
+            padding: 0.6rem 1.4rem 0.6rem 1rem;
+        }
+
+        .wmt-indicator-col {
+            width: 36px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            padding: 0.4rem 0;
+        }
+
+        .wmt-circle-dot {
+            width: 14px;
+            height: 14px;
+            border: 2.5px solid #546e7a;
+            border-radius: 50%;
+            background: #ffffff;
+        }
+
+        .wmt-dotted-line {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 2px 0;
+        }
+
+        .wmt-inputs-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            padding-right: 3.5rem; /* Space for the floating swap button */
+        }
+
+        .wmt-input-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 52px;
+            padding: 0.35rem 0.5rem;
+        }
+
+        .wmt-input-field {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.1rem;
+            overflow: visible;
+            position: relative;
+        }
+
+        .wmt-field-tag {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            line-height: 1.1;
+        }
+
+        .wmt-input-inline {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            width: 100%;
+        }
+
+        .wmt-cursor-bar {
+            width: 2.5px;
+            height: 22px;
+            background: #1976d2;
+            animation: wmtBlink 1s infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes wmtBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .wmt-select {
+            width: 100%;
+            border: none;
+            outline: none;
+            background: transparent;
+            font-family: 'Inter', sans-serif;
+            font-size: 1.08rem;
+            font-weight: 500;
+            color: #212121;
+            cursor: text;
+            padding: 0.35rem 0;
+            text-overflow: ellipsis;
+        }
+
+        .wmt-select::placeholder {
+            color: #94a3b8;
+            font-weight: 400;
+        }
+
+        .wmt-dropdown-toggle {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            font-size: 0.85rem;
+            cursor: pointer;
+            padding: 0.35rem 0.45rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .wmt-dropdown-toggle:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .wmt-stop-dropdown {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: -4px;
+            right: -40px;
+            max-height: 360px;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.2);
+            z-index: 1200;
+            display: none;
+        }
+
+        .wmt-stop-dropdown.open {
+            display: block;
+        }
+
+        .wmt-stop-group-hdr {
+            padding: 0.4rem 0.75rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+        }
+
+        .wmt-stop-opt {
+            padding: 0.55rem 0.75rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            border-bottom: 1px solid #f1f5f9;
+            transition: background 0.12s ease;
+        }
+
+        .wmt-stop-opt:hover, .wmt-stop-opt.active {
+            background: #eff6ff;
+        }
+
+        .wmt-stop-opt-title {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .wmt-stop-opt-sub {
+            font-size: 0.74rem;
+            color: #64748b;
+        }
+
+        body.dark-theme .wmt-stop-dropdown {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+        }
+
+        body.dark-theme .wmt-stop-group-hdr {
+            background: #0f172a !important;
+            color: #94a3b8 !important;
+            border-color: #334155 !important;
+        }
+
+        body.dark-theme .wmt-stop-opt {
+            border-color: #334155 !important;
+        }
+
+        body.dark-theme .wmt-stop-opt:hover {
+            background: #334155 !important;
+        }
+
+        body.dark-theme .wmt-stop-opt-title {
+            color: #f8fafc !important;
+        }
+
+        .wmt-select:disabled {
+            color: #9e9e9e;
+            cursor: not-allowed;
+        }
+
+        .wmt-clear-btn {
+            background: transparent;
+            border: none;
+            color: #757575;
+            font-size: 1.1rem;
+            cursor: pointer;
+            padding: 0.4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+        }
+
+        .wmt-clear-btn:hover {
+            color: #212121;
+            background: #f1f5f9;
+        }
+
+        .wmt-divider-line {
+            height: 1px;
+            background: #e0e0e0;
+            width: 100%;
+        }
+
+        .wmt-swap-btn {
+            position: absolute;
+            right: 1.4rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 1.5px solid #cfd8dc;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .wmt-swap-btn:hover {
+            background: #f0fdf4;
+            border-color: #86efac;
+            transform: translateY(-50%) scale(1.08);
+            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+        }
+
+        .swap-spinning {
+            animation: wmtSpin 0.35s ease;
+        }
+
+        @keyframes wmtSpin {
+            from { transform: translateY(-50%) rotate(0deg); }
+            to { transform: translateY(-50%) rotate(180deg); }
+        }
+
+        .wmt-action-strip {
+            background: #ffffff;
+            padding: 0;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .wmt-btn-find-buses {
+            width: 100%;
+            background: #2e7d32;
+            color: #ffffff;
+            border: none;
+            padding: 0.95rem 1.5rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.65rem;
+            transition: background 0.2s ease, transform 0.15s ease;
+        }
+
+        .wmt-btn-find-buses:hover {
+            background: #1b5e20;
+        }
+
+        .wmt-btn-find-buses:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* ========================================================= */
+        /* WMT SIDEBAR DRAWER & OVERLAY                              */
+        /* ========================================================= */
+        .sidebar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(4px);
+            z-index: 99990 !important;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s;
+        }
+
+        .sidebar-overlay.active {
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+            display: block !important;
+        }
+
+        .wmt-sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 330px;
+            max-width: 85vw;
+            background: #ffffff;
+            z-index: 99995 !important;
+            transform: translateX(-100%);
+            transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 6px 0 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .wmt-sidebar.active {
+            transform: translateX(0) !important;
+            display: flex !important;
+            visibility: visible !important;
+        }
+
+        .sidebar-header {
+            background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
+            color: #ffffff;
+            padding: 1.5rem 1.4rem;
+            position: relative;
+        }
+
+        .sidebar-close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: transparent;
+            border: none;
+            color: #ffffff;
+            font-size: 1.4rem;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .sidebar-close-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .sidebar-brand-box {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            margin-bottom: 1.15rem;
+        }
+
+        .sidebar-brand-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: #ffffff;
+            color: #1565c0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .sidebar-brand-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.35rem;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        .sidebar-brand-sub {
+            font-size: 0.76rem;
+            color: #90caf9;
+            font-weight: 500;
+        }
+
+        .sidebar-user-pill {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: rgba(255, 255, 255, 0.12);
+            padding: 0.5rem 0.85rem;
+            border-radius: 10px;
+            backdrop-filter: blur(4px);
+        }
+
+        .sidebar-user-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #f59e0b;
+            color: #0b1a37;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+        }
+
+        .sidebar-user-name {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .sidebar-menu-list {
+            padding: 0.75rem 0;
+            flex: 1;
+        }
+
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.85rem 1.4rem;
+            color: #1e293b;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-left: 3.5px solid transparent;
+            background: transparent;
+            border-top: none;
+            border-right: none;
+            border-bottom: none;
+            width: 100%;
+            text-align: left;
+            font-family: inherit;
+        }
+
+        .sidebar-item:hover {
+            background: #f1f5f9;
+            border-left-color: #1565c0;
+            color: #1565c0;
+        }
+
+        .sidebar-item-left {
+            display: flex;
+            align-items: center;
+            gap: 1.1rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .sidebar-item-left i {
+            width: 22px;
+            text-align: center;
+            font-size: 1.1rem;
+            color: #475569;
+            transition: color 0.2s;
+        }
+
+        .sidebar-item:hover .sidebar-item-left i {
+            color: #1565c0;
+        }
+
+        .sidebar-item-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.2rem 0.55rem;
+            border-radius: 9999px;
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .sidebar-divider {
+            height: 1px;
+            background: #e2e8f0;
+            margin: 0.5rem 0;
+        }
+
+        .sidebar-footer {
+            padding: 1.25rem 1.4rem;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+            font-size: 0.78rem;
+            color: #64748b;
+            line-height: 1.5;
+        }
+
+        /* Dark Theme Support */
+        body.dark-theme {
+            background-color: #0b1120 !important;
+            color: #f1f5f9 !important;
+        }
+
+        body.dark-theme .dashboard-container,
+        body.dark-theme .wmt-card-container,
+        body.dark-theme .wmt-card-body,
+        body.dark-theme .destination-selection-card,
+        body.dark-theme .tracking-card,
+        body.dark-theme .route-stops-card,
+        body.dark-theme .wmt-sidebar,
+        body.dark-theme .wmt-modal-box {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #f1f5f9 !important;
+        }
+
+        body.dark-theme .wmt-select {
+            color: #f8fafc !important;
+        }
+
+        body.dark-theme .wmt-select option {
+            background: #1e293b !important;
+            color: #f8fafc !important;
+        }
+
+        body.dark-theme .wmt-divider-line {
+            background: #334155 !important;
+        }
+
+        body.dark-theme .wmt-swap-btn {
+            background: #1e293b !important;
+            border-color: #475569 !important;
+        }
+
+        body.dark-theme .sidebar-item {
+            color: #e2e8f0 !important;
+        }
+
+        body.dark-theme .sidebar-item:hover {
+            background: #334155 !important;
+            color: #60a5fa !important;
+        }
+
+        body.dark-theme .sidebar-footer {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #94a3b8 !important;
+        }
+
+        /* Generic Modal Styling */
+        .wmt-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(4px);
+            z-index: 100000 !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.25s ease, visibility 0.25s ease;
+        }
+
+        .wmt-modal-backdrop.active {
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+        }
+
+        .wmt-modal-box {
+            background: #ffffff;
+            border-radius: 16px;
+            width: 500px;
+            max-width: 95vw;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.25);
+            transform: translateY(20px);
+            transition: transform 0.25s ease;
+            position: relative;
+        }
+
+        .wmt-modal-backdrop.active .wmt-modal-box {
+            transform: translateY(0);
+        }
+
+        .wmt-modal-header {
+            padding: 1.25rem 1.4rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .wmt-modal-header h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.25rem;
+            margin: 0;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        body.dark-theme .wmt-modal-header h3 {
+            color: #f1f5f9;
+        }
+
+        .wmt-modal-close {
+            background: transparent;
+            border: none;
+            font-size: 1.4rem;
+            color: #64748b;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .wmt-modal-close:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .wmt-modal-body {
+            padding: 1.4rem;
+        }
+
+        /* Voice Modal specific */
+        .voice-pulse-ring {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: #fee2e2;
+            color: #ef4444;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            margin: 1rem auto;
+            animation: voicePulse 1.5s infinite;
+        }
+
+        @keyframes voicePulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .quick-chips-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            justify-content: center;
+        }
+
+        .quick-chip-btn {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 0.4rem 0.85rem;
+            border-radius: 9999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #1e293b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .quick-chip-btn:hover {
+            background: #1565c0;
+            color: #ffffff;
+            border-color: #1565c0;
+        }
+
+        /* Interactive Star Rating */
+        .star-rating-box {
+            display: flex;
+            gap: 0.6rem;
+            font-size: 2.2rem;
+            color: #cbd5e1;
+            justify-content: center;
+            margin: 1.25rem 0;
+            cursor: pointer;
+        }
+
+        .star-rating-box i {
+            transition: color 0.2s, transform 0.2s;
+        }
+
+        .star-rating-box i:hover,
+        .star-rating-box i.active {
+            color: #f59e0b;
+            transform: scale(1.15);
+        }
+
+        /* Floating Toast */
+        .wmt-toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #0f172a;
+            color: #ffffff;
+            padding: 0.75rem 1.6rem;
+            border-radius: 9999px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+            z-index: 100010 !important;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .wmt-toast.show {
+            transform: translateX(-50%) translateY(0) !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+        }
+        .leaflet-tooltip.stop-map-label-pill {
+            background: rgba(255, 255, 255, 0.96) !important;
+            color: #0f172a !important;
+            border: 1.5px solid #2563eb !important;
+            border-radius: 6px !important;
+            padding: 2px 6px !important;
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22) !important;
+            white-space: nowrap !important;
+            pointer-events: none !important;
+        }
+        .leaflet-tooltip.stop-map-label-pill::before {
+            display: none !important;
+        }
+
+        /* Google Maps-style Student Dynamic Location & Nearby Buses */
+        .gm-gps-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.42rem 0.78rem;
+            border-radius: 999px;
+            border: 1.5px solid #bfdbfe;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: all 0.18s ease;
+        }
+        .gm-gps-btn:hover {
+            background: #dbeafe;
+            border-color: #60a5fa;
+        }
+        .gm-gps-btn:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
+        .gm-journey-hint {
+            margin: 0 1.4rem 0.75rem 1.4rem;
+            padding: 0.55rem 0.85rem;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            display: none;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .gm-journey-hint.info { display: flex; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+        .gm-journey-hint.success { display: flex; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .gm-journey-hint.error { display: flex; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
+        .gm-optional-route-details {
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+            border-radius: 0 0 11px 11px;
+        }
+        .gm-optional-route-details > summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 0.65rem 1.4rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #475569;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .gm-optional-route-details > summary::-webkit-details-marker { display: none; }
+        .gm-optional-route-details[open] > summary {
+            border-bottom: 1px solid #e2e8f0;
+            color: #1d4ed8;
+        }
+
+        .nearby-buses-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 0.75rem;
+            margin-top: 0.75rem;
+        }
+        .nearby-bus-card {
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 0.85rem;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        .nearby-bus-card.is-live {
+            border-color: #22c55e;
+            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.10);
+        }
+        .nearby-bus-card.is-selected {
+            border-color: #1d4ed8;
+            box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.18);
+        }
+        .nearby-bus-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+        .nearby-bus-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.4rem;
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 0.45rem 0.55rem;
+            font-size: 0.78rem;
+        }
+        .nearby-bus-metrics strong {
+            display: block;
+            font-size: 0.86rem;
+            color: #0f172a;
+        }
+
+        .gm-suggestion-item {
+            display: flex !important;
+            align-items: flex-start;
+            gap: 0.65rem;
+            padding: 0.68rem 0.85rem !important;
+            min-height: 48px;
+            cursor: pointer;
+            background: #ffffff;
+            border: none;
+            border-bottom: 1px solid #f1f5f9;
+            width: 100%;
+            text-align: left;
+            transition: background 0.12s ease;
+        }
+        .gm-suggestion-item:hover, .gm-suggestion-item.kb-active {
+            background: #eff6ff !important;
+        }
+        .gm-sug-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #f1f5f9;
+            color: #475569;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 2px;
+            font-size: 0.85rem;
+        }
+        .gm-sug-icon.type-bus_stop { background: #dbeafe; color: #1d4ed8; }
+        .gm-sug-icon.type-education { background: #ede9fe; color: #6d28d9; }
+        .gm-sug-icon.type-transit { background: #dcfce7; color: #15803d; }
+        .gm-sug-icon.type-city { background: #fef3c7; color: #b45309; }
+        .gm-sug-body { flex: 1; min-width: 0; }
+        .gm-sug-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem;
+        }
+        .gm-sug-cat-pill {
+            font-size: 0.66rem;
+            font-weight: 700;
+            padding: 0.12rem 0.45rem;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #475569;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .gm-sug-cat-pill.is-stop {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        #yourLocationInput, #yourDestinationInput {
+            scroll-margin-top: 12px;
+        }
+
+        @media (max-width: 640px) {
+            .wmt-route-box { padding: 0.5rem 0.75rem 0.5rem 0.45rem; }
+            .wmt-indicator-col { width: 26px; }
+            .wmt-inputs-col { padding-right: 2.85rem; }
+            .wmt-swap-btn { right: 0.65rem; width: 38px; height: 38px; }
+            .wmt-input-row { padding: 0.3rem 0.25rem; gap: 0.3rem; flex-wrap: nowrap; }
+            .wmt-select { font-size: 0.95rem; }
+            .wmt-stop-dropdown {
+                left: 0 !important;
+                right: -38px !important;
+                max-height: min(46vh, 290px) !important;
+                overscroll-behavior: contain;
+                -webkit-overflow-scrolling: touch;
+            }
+            .gm-gps-btn { padding: 0.36rem 0.58rem; font-size: 0.72rem; }
+            .gm-gps-btn span { max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
+            .gm-journey-hint { margin: 0 0.75rem 0.65rem 0.75rem; }
+            #studentInteractiveMap { height: 300px !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <nav th:replace="~{base :: navbar}"></nav>
+    <div th:replace="~{base :: alerts}"></div>
+
+    <main class="main-content">
+        <div class="dashboard-container">
+
+            <!-- Top Action Bar: Student Welcome Header -->
+            <header class="student-welcome-strip">
+                <div class="welcome-user">
+                    <div class="user-avatar-circle" th:text="${#strings.toUpperCase(#strings.substring(session.full_name ?: session.username, 0, 1))}">S</div>
+                    <div>
+                        <h3>Welcome back, <span th:text="${session.full_name ?: session.username}">Student</span></h3>
+                        <span class="text-muted small">PESIT College Campus Commuter &bull; Live Telemetry View</span>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <!-- Direct Active Bus Selector synced live with Driver active trips -->
+                    <select id="busSelect" class="form-control form-control-sm" style="max-width: 240px; font-weight: 600; border: 1.5px solid #cbd5e1; border-radius: 8px;" title="Select Bus to Track Live" onchange="onBusChange(this.value)">
+                        <option th:each="bus : ${buses}" 
+                                th:value="${bus.id}" 
+                                th:data-active="${bus.activeTripId != null ? 'true' : 'false'}"
+                                th:data-number="${bus.busNumber}"
+                                th:data-name="${bus.busName}"
+                                th:data-route-id="${bus.activeRouteId}"
+                                th:data-route-name="${bus.activeRouteName}"
+                                th:data-driver-name="${bus.activeDriverName != null ? bus.activeDriverName : 'Not Assigned'}"
+                                th:data-driver-phone="${bus.activeDriverPhone != null ? bus.activeDriverPhone : 'N/A'}"
+                                th:text="${bus.busNumber + ' - ' + bus.busName + (bus.activeTripId != null ? ' (Active On-Trip)' : ' (Inactive)')}">
+                            KA-05-PES-101 - PESIT Express 01
+                        </option>
+                    </select>
+
+                    <button id="btnRefresh" class="btn btn-outline-primary btn-sm" title="Refresh Live GPS Data" onclick="pollBusLocation(true)">
+                        <i class="fa-solid fa-arrows-rotate"></i> Refresh
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="toggleMapView(true)" title="Switch to Full Map View">
+                        <i class="fa-solid fa-map-location-dot"></i> Live Map
+                    </button>
+                </div>
+            </header>
+
+            <!-- ========================================================= -->
+            <!-- GOOGLE MAPS STYLE DYNAMIC LOCATION & BUS FINDER           -->
+            <!-- ========================================================= -->
+            <section class="wmt-card-container" id="destinationSelectionSection">
+                <div class="wmt-header-bar">
+                    <div class="wmt-header-left">
+                        <button type="button" class="wmt-menu-btn" id="wmtMenuBtn" title="Navigation Menu" onclick="toggleSidebar(true)">
+                            <i class="fa-solid fa-bars"></i>
+                        </button>
+                        <h2 class="wmt-header-title">TRANSITX &bull; Search Your Location &amp; Destination</h2>
+                    </div>
+                    <button type="button" class="wmt-mic-btn" id="wmtVoiceBtn" onclick="toggleVoiceSearch()" title="Voice Search Destination">
+                        <i class="fa-solid fa-microphone"></i>
+                    </button>
+                </div>
+
+                <div class="wmt-card-body">
+                    <div class="wmt-route-box">
+                        <!-- Left Side Dotted Indicator Column -->
+                        <div class="wmt-indicator-col">
+                            <div class="wmt-circle-dot top-dot" style="border-color: #2563eb;"></div>
+                            <div class="wmt-dotted-line">
+                                <svg width="12" height="48" viewBox="0 0 12 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <line x1="6" y1="2" x2="6" y2="40" stroke="#78909c" stroke-width="2" stroke-dasharray="3 3"/>
+                                    <path d="M2.5 36L6 42L9.5 36" stroke="#78909c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                            <div class="wmt-circle-dot bottom-dot" style="border-color: #16a34a;"></div>
+                        </div>
+
+                        <!-- Center Inputs Column -->
+                        <div class="wmt-inputs-col">
+                            <!-- Starting Location: Your Location -->
+                            <div class="wmt-input-row top-row">
+                                <div class="wmt-input-field">
+                                    <label for="yourLocationInput" class="wmt-field-tag" style="color: #1d4ed8;">Your Location</label>
+                                    <div class="wmt-input-inline">
+                                        <input type="text" id="yourLocationInput" class="wmt-select"
+                                               placeholder="Type starting location or use GPS..."
+                                               autocomplete="off">
+                                    </div>
+                                    <div id="yourLocationSuggestions" class="wmt-stop-dropdown"></div>
+                                </div>
+                                <button type="button" id="btnUseCurrentLocation" class="gm-gps-btn"
+                                        onclick="window.StudentMapEngine && window.StudentMapEngine.useMyCurrentLocation()"
+                                        title="Detect my current mobile GPS location">
+                                    <i class="fa-solid fa-location-crosshairs"></i>
+                                    <span>Use My Current Location</span>
+                                </button>
+                                <button type="button" id="btnClearYourLocation" class="wmt-clear-btn" style="display: none;"
+                                        onclick="window.StudentMapEngine && window.StudentMapEngine.clearStartLocation()"
+                                        title="Clear Starting Location">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+
+                            <div class="wmt-divider-line"></div>
+
+                            <!-- Destination: Your Destination -->
+                            <div class="wmt-input-row bottom-row">
+                                <div class="wmt-input-field">
+                                    <label for="yourDestinationInput" class="wmt-field-tag" style="color: #15803d;">Your Destination</label>
+                                    <div class="wmt-input-inline">
+                                        <input type="text" id="yourDestinationInput" class="wmt-select"
+                                               placeholder="Where do you want to go? (college, stop, town, landmark...)"
+                                               autocomplete="off">
+                                    </div>
+                                    <div id="yourDestinationSuggestions" class="wmt-stop-dropdown"></div>
+                                </div>
+                                <button type="button" id="btnClearYourDestination" class="wmt-clear-btn" style="display: none;"
+                                        onclick="window.StudentMapEngine && window.StudentMapEngine.clearDestinationLocation()"
+                                        title="Clear Destination">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Floating Swap Button -->
+                        <button type="button" class="wmt-swap-btn" id="wmtSwapBtn"
+                                onclick="window.StudentMapEngine && window.StudentMapEngine.swapStartAndDestination()"
+                                title="Swap Starting Location and Destination">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M7 4V20M7 4L3 8M7 4L11 8" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M17 20V4M17 20L13 16M17 20L21 16" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Dynamic GPS / Geocoding Status Hint -->
+                    <div id="journeyLocationHint" class="gm-journey-hint"></div>
+
+                    <!-- Primary Action Button: FIND NEARBY BUSES -->
+                    <div class="wmt-action-strip" style="border-radius: 0;">
+                        <button type="button" id="btnFindNearbyBuses" class="wmt-btn-find-buses"
+                                onclick="window.StudentMapEngine && window.StudentMapEngine.findNearbyBuses()">
+                            <i class="fa-solid fa-magnifying-glass-location"></i> FIND NEARBY BUSES
+                        </button>
+                    </div>
+
+                    <!-- Optional Fixed Route Selection (Manual Alternative, Never Auto-Selected) -->
+                    <details id="manualRouteOptionalDetails" class="gm-optional-route-details">
+                        <summary>
+                            <span><i class="fa-solid fa-route text-primary me-1"></i> Optional: Browse a Fixed College Bus Route Manually</span>
+                            <span class="badge bg-primary text-white" th:text="${#lists.size(routes)} + ' Routes'">6 Routes</span>
+                        </summary>
+                        <div class="p-3">
+                            <div class="mb-2">
+                                <label for="routeDropdownSelect" class="font-bold small text-dark mb-1">
+                                    Select Official College Bus Route
+                                </label>
+                                <select id="routeDropdownSelect" class="form-control font-semibold" onchange="onStudentRouteSelect(this.value)" style="border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.92rem;">
+                                    <option value="" disabled selected>-- Choose an Official College Bus Route (Optional) --</option>
+                                    <option th:each="r : ${routes}"
+                                            th:value="${r.id}"
+                                            th:data-bus-id="${r.assignedBusId}"
+                                            th:data-bus-number="${r.assignedBusNumber}"
+                                            th:data-bus-name="${r.assignedBusName}"
+                                            th:data-driver-name="${r.assignedDriverName}"
+                                            th:data-driver-phone="${r.assignedDriverPhone}"
+                                            th:data-start="${r.startingPoint != null ? r.startingPoint : r.source}"
+                                            th:data-dest="${r.destination}"
+                                            th:data-departure="${r.departureTime}"
+                                            th:data-arrival="${r.estimatedArrivalTime}"
+                                            th:text="${r.routeName + ' (' + (r.startingPoint != null ? r.startingPoint : r.source) + ' ➔ ' + r.destination + ') - [' + (r.assignedBusNumber != null ? r.assignedBusNumber : 'Fleet Bus') + ']'}">
+                                        Route 1
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="row g-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.65rem;">
+                                <div style="position: relative;">
+                                    <label for="boardingPointSelect" class="wmt-field-tag">Route Boarding Stop</label>
+                                    <input type="text" id="boardingPointSelect" class="form-control form-control-sm"
+                                           placeholder="Select route first or type stop..."
+                                           autocomplete="off"
+                                           onfocus="openStopCombobox('from')"
+                                           oninput="onStopComboboxInput('from', this.value)"
+                                           onkeydown="onStopComboboxKeydown(event, 'from')">
+                                    <div id="fromStopDropdown" class="wmt-stop-dropdown"></div>
+                                </div>
+                                <div style="position: relative;">
+                                    <label for="destinationSelect" class="wmt-field-tag">Route Drop Stop</label>
+                                    <input type="text" id="destinationSelect" class="form-control form-control-sm"
+                                           placeholder="Select route first or type stop..."
+                                           autocomplete="off"
+                                           onfocus="openStopCombobox('to')"
+                                           oninput="onStopComboboxInput('to', this.value)"
+                                           onkeydown="onStopComboboxKeydown(event, 'to')">
+                                    <div id="toStopDropdown" class="wmt-stop-dropdown"></div>
+                                </div>
+                            </div>
+
+                            <div id="routeConfirmationBox" class="route-confirmation-box" style="display: none; margin-top: 0.75rem;">
+                                <div class="route-confirm-left">
+                                    <div class="route-confirm-check-circle"><i class="fa-solid fa-check"></i></div>
+                                    <div class="route-confirm-text">
+                                        <span class="route-confirm-heading">Manual Route Selected</span>
+                                        <span class="route-confirm-route" id="routeConfirmSubtitle">--</span>
+                                    </div>
+                                </div>
+                                <div class="route-confirm-badge" id="routeDirectionBadge">--</div>
+                            </div>
+
+                            <button type="button" id="btnTrackBus" class="btn btn-outline-primary btn-sm mt-2" onclick="trackSelectedRouteBus()" disabled>
+                                <i class="fa-solid fa-bus"></i> Track Selected Fixed Route
+                            </button>
+                        </div>
+                    </details>
+                </div>
+            </section>
+
+            <!-- Main Live Tracking Grid -->
+            <div class="tracking-grid">
+
+                <!-- Left / Center Column: Screenshot 1 Style Route Stations Timeline -->
+                <div class="map-column">
+                    <!-- GPS Status / Warning Banner -->
+                    <div id="gpsStatusBanner" class="gps-status-banner status-inactive">
+                        <div class="status-left">
+                            <span id="gpsPulseDot" class="status-indicator-dot dot-inactive"></span>
+                            <span id="gpsStatusText">Enter Your Location &amp; Destination above, then tap FIND NEARBY BUSES.</span>
+                        </div>
+                        <div class="status-right">
+                            <span id="lastUpdatedBadge" class="timestamp-badge">
+                                <i class="fa-regular fa-clock"></i> <span id="lastUpdatedTime">--</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- INTERACTIVE GOOGLE MAPS-LIKE MAP, ROUTE & NEARBY BUSES    -->
+                    <!-- ========================================================= -->
+                    <div class="info-card" id="googleMapsNavigationCard" style="border: 1.5px solid #cbd5e1; border-radius: 12px; overflow: visible;">
+                        <div class="card-header-styled" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <div class="header-icon" style="background:#dbeafe; color:#1d4ed8;"><i class="fa-solid fa-map-location-dot"></i></div>
+                                <div>
+                                    <h3 style="margin:0; font-size:1rem;">Google Maps-Style Live Map &amp; Nearby Buses</h3>
+                                    <div style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:#475569; margin-top:2px;">
+                                        <span id="studentGpsDot" style="width:8px; height:8px; border-radius:50%; background:#64748b; display:inline-block;"></span>
+                                        <span id="studentGpsStatusText">Tap "Use My Current Location" or search any start &amp; destination above</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                                <span id="mapEngineModeBadge" class="badge badge-primary" style="font-size:0.72rem;">Live Map</span>
+                                <button type="button" id="btnLocateStudent" class="btn btn-sm btn-outline-primary" onclick="window.StudentMapEngine && window.StudentMapEngine.useMyCurrentLocation()" title="Detect &amp; center map on your current GPS location">
+                                    <i class="fa-solid fa-location-crosshairs"></i> My Location
+                                </button>
+                                <button type="button" id="btnFollowBusInteractive" class="btn btn-sm btn-primary" style="display:none;" onclick="window.StudentMapEngine && window.StudentMapEngine.centerOnBus()" title="Resume auto-following the moving bus">
+                                    <i class="fa-solid fa-crosshairs"></i> Follow bus
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.StudentMapEngine && window.StudentMapEngine.centerOnBus()" title="Center map on live moving bus">
+                                    <i class="fa-solid fa-bus"></i> Bus
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.StudentMapEngine && window.StudentMapEngine.fitAllNavBounds()" title="Fit Start, Destination &amp; Buses">
+                                    <i class="fa-solid fa-expand"></i> Fit All
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="card-body" style="padding: 0.9rem;">
+                            <div class="small text-muted mb-2" style="font-size: 0.78rem;">
+                                <i class="fa-solid fa-hand-pointer text-primary"></i>
+                                Tip: Search any place above or tap directly on the map to set your destination pin.
+                            </div>
+
+                            <!-- Embedded Live Interactive Map Canvas -->
+                            <div id="studentInteractiveMap" style="width:100%; height:400px; border-radius:10px; border:1px solid #cbd5e1; background:#e2e8f0; position:relative; z-index:1;"></div>
+
+                            <!-- Dynamic Journey Distance, ETA & Routing Engine Metrics -->
+                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-top:0.75rem;">
+                                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+                                    <div style="font-size:0.72rem; color:#64748b; text-transform:uppercase;">Destination</div>
+                                    <div id="navDestName" style="font-size:0.86rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Not selected yet</div>
+                                </div>
+                                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+                                    <div style="font-size:0.72rem; color:#64748b; text-transform:uppercase;">Road Distance</div>
+                                    <div id="navDistKm" style="font-size:0.92rem; font-weight:700; color:#1d4ed8;">--</div>
+                                </div>
+                                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+                                    <div style="font-size:0.72rem; color:#64748b; text-transform:uppercase;">Estimated Time</div>
+                                    <div id="navEtaTime" style="font-size:0.92rem; font-weight:700; color:#15803d;">--</div>
+                                </div>
+                                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+                                    <div style="font-size:0.72rem; color:#64748b; text-transform:uppercase;">Journey Status</div>
+                                    <div id="navRemainingTime" style="font-size:0.84rem; font-weight:600; color:#334155;">--</div>
+                                </div>
+                                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+                                    <div style="font-size:0.72rem; color:#64748b; text-transform:uppercase;">Routing Engine</div>
+                                    <div id="navEngineBadge" style="font-size:0.82rem; font-weight:600; color:#475569;">--</div>
+                                </div>
+                            </div>
+
+                            <!-- Nearby College Buses Search Results -->
+                            <div id="nearbyBusesResultsSection" style="margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid #e2e8f0;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                                    <h4 style="margin:0; font-size:0.95rem; font-weight:700; color:#0f172a;">
+                                        <i class="fa-solid fa-bus text-success"></i> Nearby College Buses
+                                    </h4>
+                                    <span id="nearbyBusesSummaryBadge" class="badge badge-secondary">Search to check buses</span>
+                                </div>
+                                <div id="nearbyBusesResultsContainer" class="mt-2">
+                                    <div class="text-muted small" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:0.75rem;">
+                                        Enter <strong>Your Location</strong> and <strong>Your Destination</strong> above, then click <strong>FIND NEARBY BUSES</strong> to discover suitable college buses using live driver GPS.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Stale / Inactive GPS Advisory Message -->
+                    <div id="staleAlertBox" class="alert alert-warning gps-alert-box mt-3" style="display: none;">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <div class="alert-content">
+                            <strong>Notice:</strong> <span id="staleAlertText">GPS location is older than expected. Driver's device may be experiencing network or GPS signal latency. Showing last known coordinates.</span>
+                        </div>
+                    </div>
+
+                    <!-- Route Stations Timeline Card (Shown when tracking a route/bus) -->
+                    <div class="transit-timeline-view mt-3" id="timelineViewCard" style="display: none;">
+                        <div class="timeline-header-strip">
+                            <div class="timeline-header-title">
+                                <i class="fa-solid fa-route text-primary"></i>
+                                <span id="timelineRouteTitle">Route Stops Timeline</span>
+                            </div>
+                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="toggleMapView(true)" title="Switch to Full Map View">
+                                <i class="fa-solid fa-map-location-dot"></i> View on Map
+                            </button>
+                        </div>
+
+                        <div class="timeline-stops-list" id="timelineStopsList">
+                            <div class="transit-track-line" id="transitTrackLine"></div>
+                            <div class="transit-track-progress" id="transitTrackProgress" style="display: none;"></div>
+                            <div class="transit-moving-bus-badge" id="movingBusBadge" style="display: none;" onclick="toggleMapView(true)" title="Click to view bus on Map">
+                                <i class="fa-solid fa-bus"></i>
+                            </div>
+                            <div id="transitStopsContainer">
+                                <div class="p-4 text-center text-muted small">
+                                    Select a bus or route to view sequential route stops.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Bus Details, ETA Calculator, and Sequential Stops -->
+                <div class="details-column">
+
+                    <!-- Official Registration & USN Verification Card -->
+                    <div class="info-card" th:if="${student_registration != null}" style="border-left: 4px solid #2563eb;">
+                        <div class="card-header-styled">
+                            <div class="header-icon"><i class="fa-solid fa-id-card"></i></div>
+                            <h3>My Student Registration</h3>
+                            <span th:if="${student_registration.usnVerificationStatus == 'Verified'}" class="badge badge-success">Verified</span>
+                            <span th:unless="${student_registration.usnVerificationStatus == 'Verified'}" class="badge badge-warning">USN Pending</span>
+                        </div>
+                        <div class="card-body">
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 0.75rem; font-size: 0.88rem;">
+                                <div><span class="text-muted">Full Name:</span><br><strong th:text="${student_registration.fullName}">Name</strong></div>
+                                <div><span class="text-muted">Student ID:</span><br><strong class="font-mono" th:text="${student_registration.studentIdCode}">PESITM-STU</strong></div>
+                                <div>
+                                    <span class="text-muted">USN:</span><br>
+                                    <strong class="font-mono text-primary" th:if="${student_registration.usn != null and !#strings.isEmpty(student_registration.usn)}" th:text="${student_registration.usn}">4PM22CS001</strong>
+                                    <span class="badge badge-warning" th:if="${student_registration.usn == null or #strings.isEmpty(student_registration.usn)}">Pending Assignment</span>
+                                </div>
+                                <div><span class="text-muted">Dept &amp; Year:</span><br><strong th:text="${student_registration.department + ' • ' + student_registration.yearOfStudy}">CSE • 1st Year</strong></div>
+                                <div><span class="text-muted">Email:</span><br><span th:text="${student_registration.email}">email@pesit.edu</span></div>
+                                <div><span class="text-muted">Pickup Stop:</span><br><strong th:text="${student_registration.pickupStop != null and !#strings.isEmpty(student_registration.pickupStop) ? student_registration.pickupStop : '--'}">--</strong></div>
+                            </div>
+
+                            <!-- 1st-Year USN Submission Box when USN Pending -->
+                            <div th:if="${student_registration.usnVerificationStatus == 'USN Pending'}" style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed #cbd5e1;">
+                                <div th:if="${student_registration.pendingUsn != null and !#strings.isEmpty(student_registration.pendingUsn)}" class="alert alert-info" style="font-size: 0.82rem; margin-bottom: 0.5rem; padding: 0.5rem 0.75rem;">
+                                    <i class="fa-solid fa-hourglass-half"></i> Submitted USN <strong th:text="${student_registration.pendingUsn}"></strong> is awaiting Admin verification.
+                                </div>
+                                <form method="POST" action="/student/submit-usn" style="display: flex; gap: 0.5rem; align-items: center;">
+                                    <input type="text" name="usn" class="form-control" placeholder="Enter your official USN (e.g. 4PM26CS015)" th:value="${student_registration.pendingUsn}" style="font-size: 0.85rem;" required>
+                                    <button type="submit" class="btn btn-sm btn-primary" style="white-space: nowrap;">
+                                        <i class="fa-solid fa-check"></i> Submit USN
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bus & Driver Information Card -->
+                    <div class="info-card">
+                        <div class="card-header-styled">
+                            <div class="header-icon"><i class="fa-solid fa-circle-info"></i></div>
+                            <h3>Bus &amp; Driver Details</h3>
+                            <span id="busTripStatusBadge" class="badge badge-inactive">Inactive</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="info-row">
+                                <span class="info-label"><i class="fa-solid fa-hashtag"></i> Bus Number:</span>
+                                <span class="info-value font-mono" id="dispBusNumber">--</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label"><i class="fa-solid fa-tag"></i> Fleet Name:</span>
+                                <span class="info-value" id="dispBusName">--</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label"><i class="fa-solid fa-route"></i> Assigned Route:</span>
+                                <span class="info-value font-semibold text-primary" id="dispRouteName">Not on active trip</span>
+                            </div>
+                            <div class="info-row" style="align-items: flex-start;">
+                                <span class="info-label"><i class="fa-solid fa-location-dot"></i> Bus Location:</span>
+                                <span class="info-value" id="dispBusLocation" style="text-align: right; max-width: 68%; line-height: 1.35;">Location unavailable</span>
+                            </div>
+                            <div class="info-divider"></div>
+                            <div class="info-row">
+                                <span class="info-label"><i class="fa-solid fa-user-tie"></i> Driver:</span>
+                                <span class="info-value" id="dispDriverName">--</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label"><i class="fa-solid fa-phone"></i> Driver Contact:</span>
+                                <span class="info-value">
+                                    <a href="#" id="dispDriverPhoneLink" class="tel-link">
+                                        <i class="fa-solid fa-phone-volume"></i> <span id="dispDriverPhone">--</span>
+                                    </a>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Real-Time ETA Card -->
+                    <div class="info-card eta-card">
+                        <div class="card-header-styled">
+                            <div class="header-icon eta-icon"><i class="fa-solid fa-stopwatch"></i></div>
+                            <h3>Approximate ETA</h3>
+                            <span class="badge badge-primary">Haversine</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-group mb-3">
+                                <label for="targetStopSelect" class="small-label">
+                                    <i class="fa-solid fa-location-dot"></i> Select Your Bus Stop:
+                                </label>
+                                <select id="targetStopSelect" class="form-control" onchange="onTargetStopChange(this.value)">
+                                    <option value="">-- Choose a stop to calculate ETA --</option>
+                                </select>
+                            </div>
+
+                            <div class="eta-metrics-display">
+                                <div class="eta-metric-box">
+                                    <span class="metric-label">Estimated Time</span>
+                                    <span class="metric-value eta-time" id="dispEtaMinutes">--</span>
+                                    <span class="metric-unit">approximate</span>
+                                </div>
+                                <div class="eta-metric-box">
+                                    <span class="metric-label">Distance from Bus</span>
+                                    <span class="metric-value" id="dispEtaDistance">--</span>
+                                    <span class="metric-unit">km (straight-line)</span>
+                                </div>
+                            </div>
+
+                            <p class="eta-disclaimer">
+                                <i class="fa-solid fa-circle-info"></i>
+                                <em>Calculated using the Haversine formula based on 30 km/h average speed. Actual arrival time may vary with traffic.</em>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Destination Alarm & Proximity Alert Card -->
+                    <div class="info-card alarm-card" id="destinationAlarmCard">
+                        <div class="card-header-styled">
+                            <div class="header-icon alarm-icon"><i class="fa-solid fa-bell"></i></div>
+                            <h3>Destination Alarm</h3>
+                            <span id="alarmStatusBadge" class="badge badge-secondary">Alarm Off</span>
+                        </div>
+                        <div class="card-body">
+                            <!-- When Alarm is Armed: Active Monitoring Box -->
+                            <div id="alarmArmedBox" style="display: none;">
+                                <div class="alarm-armed-banner">
+                                    <div class="alarm-armed-info">
+                                        <span class="alarm-armed-title">
+                                            <i class="fa-solid fa-bell fa-shake"></i> Armed &amp; Monitoring
+                                        </span>
+                                        <span class="alarm-armed-detail" id="alarmArmedDetail">Alerting when bus approaches your stop</span>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="cancelDestinationAlarm()" title="Cancel Destination Alarm">
+                                        <i class="fa-solid fa-bell-slash"></i> Cancel
+                                    </button>
+                                </div>
+
+                                <div class="alarm-distance-monitor">
+                                    <div class="alarm-dist-box">
+                                        <span class="alarm-dist-label">Distance to Stop</span>
+                                        <span class="alarm-dist-value" id="alarmLiveDistance">-- km</span>
+                                    </div>
+                                    <div class="alarm-dist-box text-right">
+                                        <span class="alarm-dist-label">Trigger Radius</span>
+                                        <span class="alarm-dist-value text-accent" id="alarmThresholdLabel">-- km</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- When Alarm is Not Armed: Configuration Form -->
+                            <div id="alarmConfigBox">
+                                <p class="text-muted small mb-3">
+                                    Set an arrival alarm to sound when your bus approaches your pickup or drop-off destination.
+                                </p>
+
+                                <div class="form-group mb-2">
+                                    <label for="alarmStopSelect" class="small-label">
+                                        <i class="fa-solid fa-location-dot text-primary"></i> Target Destination Stop:
+                                    </label>
+                                    <select id="alarmStopSelect" class="form-control">
+                                        <option value="">-- Choose destination stop --</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group mb-3">
+                                    <label for="alarmRadiusSelect" class="small-label">
+                                        <i class="fa-solid fa-bullseye text-primary"></i> Sound Alarm When Bus Is:
+                                    </label>
+                                    <select id="alarmRadiusSelect" class="form-control">
+                                        <option value="0.5">Within 500 meters (~1 min away)</option>
+                                        <option value="1.0" selected>Within 1.0 km (~2-3 mins away)</option>
+                                        <option value="2.0">Within 2.0 km (~5 mins away)</option>
+                                        <option value="3.0">Within 3.0 km (~7 mins away)</option>
+                                    </select>
+                                </div>
+
+                                <div class="alarm-options-grid">
+                                    <label class="alarm-check-label" title="Synthesized Audio chime / alert">
+                                        <input type="checkbox" id="chkAlarmSound" checked>
+                                        <span><i class="fa-solid fa-volume-high"></i> Sound Alert</span>
+                                    </label>
+                                    <label class="alarm-check-label" title="Mobile device vibration">
+                                        <input type="checkbox" id="chkAlarmVibrate" checked>
+                                        <span><i class="fa-solid fa-mobile-screen"></i> Vibrate</span>
+                                    </label>
+                                </div>
+
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-warning flex-1" id="btnSetAlarm" onclick="setDestinationAlarm()">
+                                        <i class="fa-solid fa-bell"></i> Set Destination Alarm
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="testAlarmSound()" title="Preview chime sound">
+                                        <i class="fa-solid fa-volume-high"></i> Test
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Route Sequence / Stops Timeline -->
+                    <div class="info-card">
+                        <div class="card-header-styled">
+                            <div class="header-icon"><i class="fa-solid fa-list-ol"></i></div>
+                            <h3>Stops on this Route</h3>
+                            <span class="badge badge-outline" id="stopCountBadge">0 Stops</span>
+                        </div>
+                        <div class="card-body p-0">
+                            <div id="stopsTimeline" class="stops-timeline">
+                                <div class="empty-state">
+                                    <i class="fa-solid fa-map-pin"></i>
+                                    <p>No active route stops loaded. Select a bus with an ongoing trip.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <footer th:replace="~{base :: footer}"></footer>
+
+    <!-- ==================================================== -->
+    <!-- Screenshot 2: Full Map Overlay with Close '✕' Button -->
+    <!-- ==================================================== -->
+    <div id="mapFullscreenOverlay" class="map-fullscreen-overlay">
+        <!-- Floating Close '✕' Button (Screenshot 2 Top-Left) -->
+        <div class="map-overlay-header">
+            <button type="button" class="map-overlay-close-btn" onclick="toggleMapView(false)" title="Back to Station Timeline">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Full Map View Canvas -->
+        <div id="busMap" class="map-fullscreen-canvas"></div>
+
+        <!-- Floating Map Utility Buttons (Recenter / Fit Bounds / Show All Routes) -->
+        <div class="map-overlay-controls">
+            <button class="map-control-btn" id="btnToggleAllRoutesMap" onclick="toggleAllRoutesOnStudentMap()" title="Show or Hide All College Routes &amp; Stops">
+                <i class="fa-solid fa-layer-group"></i> <span id="lblAllRoutesMap">All Routes: ON</span>
+            </button>
+            <button class="map-control-btn" id="btnFollowBusModal" style="display:none; background:#1d4ed8; color:#fff; border-color:#1d4ed8;" onclick="recenterMap()" title="Resume following the live bus">
+                <i class="fa-solid fa-crosshairs"></i> Follow bus
+            </button>
+            <button class="map-control-btn" onclick="recenterMap()" title="Center on Bus">
+                <i class="fa-solid fa-location-crosshairs"></i> Center Bus
+            </button>
+            <button class="map-control-btn" onclick="fitRouteBounds()" title="Fit Active Route in View">
+                <i class="fa-solid fa-route"></i> Fit Route
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================================================== -->
+    <!-- Sticky Bottom Live Transit Bar (Screenshots 1 & 2)  -->
+    <!-- ==================================================== -->
+    <div id="stickyTransitBar" class="sticky-bottom-transit-bar">
+        <!-- Floating Google Maps Round Toggle Button (Screenshot 1 Bottom-Left) -->
+        <button type="button" class="fab-map-toggle" id="fabMapToggle" onclick="toggleMapView(true)" title="Open Full Live Map">
+            <svg viewBox="0 0 48 48" width="30" height="30">
+                <path fill="#4885ed" d="M24 4c-7.73 0-14 6.27-14 14 0 10.5 14 26 14 26s14-15.5 14-26c0-7.73-6.27-14-14-14zm0 19c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/>
+                <path fill="#34a853" d="M24 23c-2.76 0-5-2.24-5-5 0-.58.11-1.13.29-1.64L14.7 11.77C12.38 14.12 11 17.37 11 21c0 6.84 5.34 14.93 13 22.86V23z"/>
+                <path fill="#fbbc05" d="M24 4v9c1.38 0 2.63.56 3.54 1.46l4.59-4.59C30.28 8.04 27.29 7 24 4z"/>
+                <path fill="#ea4335" d="M24 4c-3.29 0-6.28 1.04-8.13 2.87l4.59 4.59C21.37 10.56 22.62 10 24 10V4z"/>
+            </svg>
+        </button>
+
+        <!-- Center Status Text -->
+        <div class="transit-bar-status">
+            <span class="bar-next-stop-title" id="barNextStopText">Search Your Location &amp; Destination above</span>
+            <span class="bar-updated-timestamp" id="barUpdatedText">Ready</span>
+        </div>
+
+        <!-- Floating Blue Circular Refresh Button (Screenshot 1 & 2 Bottom-Right) -->
+        <button type="button" class="fab-refresh-btn" id="fabRefreshBtn" onclick="pollBusLocation(true)" title="Refresh Location Now">
+            <i class="fa-solid fa-arrows-rotate"></i>
+        </button>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- WMT NAVIGATION DRAWER (SIDEBAR)                           -->
+    <!-- ========================================================= -->
+    <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
+
+    <aside id="wmtSidebar" class="wmt-sidebar">
+        <!-- Sidebar Header -->
+        <div class="sidebar-header">
+            <button type="button" class="sidebar-close-btn" onclick="toggleSidebar(false)" title="Close Sidebar">&times;</button>
+            <div class="sidebar-brand-box">
+                <div class="sidebar-brand-icon">
+                    <i class="fa-solid fa-bus"></i>
+                </div>
+                <div>
+                    <div class="sidebar-brand-title">TRANSITX</div>
+                    <div class="sidebar-brand-sub">Real-Time Bus Tracking &amp; ETA</div>
+                </div>
+            </div>
+            <div class="sidebar-user-pill">
+                <div class="sidebar-user-avatar" th:text="${#strings.toUpperCase(#strings.substring(session.full_name ?: session.username, 0, 1))}">S</div>
+                <div>
+                    <div class="sidebar-user-name" th:text="${session.full_name ?: session.username}">Student Commuter</div>
+                    <div style="font-size: 0.72rem; color: #e2e8f0;">PESIT College Fleet</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Menu Items -->
+        <div class="sidebar-menu-list">
+            <!-- 1. Language -->
+            <button type="button" class="sidebar-item" onclick="openLanguageModal()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-globe"></i>
+                    <span id="sideLabelLang">Language / ಭಾಷೆ</span>
+                </div>
+                <span class="sidebar-item-badge" id="sideBadgeLang">EN</span>
+            </button>
+
+            <!-- 2. Change light/dark mode -->
+            <button type="button" class="sidebar-item" onclick="toggleDarkMode()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-circle-half-stroke" id="darkThemeIcon"></i>
+                    <span id="sideLabelTheme">Change light/dark mode</span>
+                </div>
+                <span class="sidebar-item-badge" id="sideThemeBadge"><i class="fa-solid fa-sun"></i> Light</span>
+            </button>
+
+            <!-- 3. Clear Recent Searches -->
+            <button type="button" class="sidebar-item" onclick="clearRecentSearches()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span id="sideLabelRecent">Clear Recent Searches</span>
+                </div>
+            </button>
+
+            <div class="sidebar-divider"></div>
+
+            <!-- 4. Settings -->
+            <button type="button" class="sidebar-item" onclick="openSettingsModal()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-gear"></i>
+                    <span id="sideLabelSettings">Settings</span>
+                </div>
+            </button>
+
+            <!-- 5. Share App -->
+            <button type="button" class="sidebar-item" onclick="openShareModal()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-share-nodes"></i>
+                    <span id="sideLabelShare">Share App</span>
+                </div>
+            </button>
+
+            <!-- 6. Rate Us -->
+            <button type="button" class="sidebar-item" onclick="openRateModal()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-star text-warning"></i>
+                    <span id="sideLabelRate">Rate Us</span>
+                </div>
+                <span class="sidebar-item-badge" style="background: #fef3c7; color: #b45309;">5.0 ★</span>
+            </button>
+
+            <div class="sidebar-divider"></div>
+
+            <!-- 7. Report Issue -->
+            <button type="button" class="sidebar-item" onclick="openReportModal()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-triangle-exclamation text-danger"></i>
+                    <span id="sideLabelReport">Report Issue</span>
+                </div>
+            </button>
+
+            <!-- 8. Suggest a feature -->
+            <button type="button" class="sidebar-item" onclick="openSuggestModal()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-lightbulb text-amber"></i>
+                    <span id="sideLabelSuggest">Suggest a feature</span>
+                </div>
+            </button>
+
+            <!-- 9. View all Alerts -->
+            <button type="button" class="sidebar-item" onclick="openAlertsModal()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-bell text-primary"></i>
+                    <span id="sideLabelAlerts">View all Alerts</span>
+                </div>
+                <span class="sidebar-item-badge" style="background: #fee2e2; color: #991b1b;">3 New</span>
+            </button>
+
+            <!-- 10. How to use this app -->
+            <button type="button" class="sidebar-item" onclick="openHelpModal()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-circle-question text-info"></i>
+                    <span id="sideLabelHelp">How to use this app</span>
+                </div>
+            </button>
+
+            <div class="sidebar-divider"></div>
+
+            <!-- 11. Pay College Fees -->
+            <button type="button" class="sidebar-item" onclick="openPayFeesModal()">
+                <div class="sidebar-item-left">
+                    <i class="fa-solid fa-qrcode text-success"></i>
+                    <span id="sideLabelPayFees">Pay Fees</span>
+                </div>
+                <span class="sidebar-item-badge" style="background: #dcfce7; color: #166534;">QR + Upload</span>
+            </button>
+        </div>
+
+        <!-- Sidebar Footer -->
+        <div class="sidebar-footer">
+            <div><strong>TRANSITX Transit Engine v2.4</strong></div>
+            <div>PESITM Shivamogga Campus Transport Network</div>
+        </div>
+    </aside>
+
+    <!-- ========================================================= -->
+    <!-- MODALS: 10 SIDEBAR FEATURES & VOICE SEARCH                -->
+    <!-- ========================================================= -->
+
+    <!-- Voice Search Modal -->
+    <div id="voiceSearchModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-microphone text-danger"></i> Voice Destination Search</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body" style="text-align: center;">
+                <div class="voice-pulse-ring listening" id="voiceMicPulse" onclick="startVoiceRecognition()" title="Click to speak or retry">
+                    <i class="fa-solid fa-microphone"></i>
+                </div>
+                <h4 style="font-size: 1.15rem; margin-bottom: 0.35rem;" id="voiceStatusTitle">Listening for Stop Name...</h4>
+                <p class="text-muted small" id="voiceTranscriptText">Speak your stop or tap any station below:</p>
+
+                <div style="margin-top: 1.25rem; text-align: left;">
+                    <span class="text-muted small" style="font-weight: 700;">Quick-tap a station to find buses:</span>
+                    <div class="quick-chips-row">
+                        <button type="button" class="quick-chip-btn" onclick="selectStopFromVoice('Bhadravathi')"><i class="fa-solid fa-location-dot text-primary"></i> Bhadravathi</button>
+                        <button type="button" class="quick-chip-btn" onclick="selectStopFromVoice('Shivamogga KSRTC Bus Stand')"><i class="fa-solid fa-location-dot text-primary"></i> KSRTC Stand</button>
+                        <button type="button" class="quick-chip-btn" onclick="selectStopFromVoice('Shivamogga Town Railway Station')"><i class="fa-solid fa-location-dot text-primary"></i> Railway Station</button>
+                        <button type="button" class="quick-chip-btn" onclick="selectStopFromVoice('Vidyanagar')"><i class="fa-solid fa-location-dot text-primary"></i> Vidyanagar</button>
+                        <button type="button" class="quick-chip-btn" onclick="selectStopFromVoice('Arenakoppa')"><i class="fa-solid fa-location-dot text-primary"></i> Arenakoppa</button>
+                        <button type="button" class="quick-chip-btn" onclick="selectStopFromVoice('PESITM Campus')"><i class="fa-solid fa-building-columns text-success"></i> PESITM Campus</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. Language Modal -->
+    <div id="languageModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-globe text-primary"></i> Select Language / ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body">
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <button type="button" class="btn btn-outline-primary" style="text-align: left; padding: 0.9rem 1.2rem; font-weight: 700; display: flex; justify-content: space-between;" onclick="setLanguage('en')">
+                        <span>🇬🇧 English</span> <i class="fa-solid fa-check" id="langCheckEn"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" style="text-align: left; padding: 0.9rem 1.2rem; font-weight: 700; display: flex; justify-content: space-between;" onclick="setLanguage('kn')">
+                        <span>🇮🇳 ಕನ್ನಡ (Kannada)</span> <i class="fa-solid fa-check" id="langCheckKn" style="display: none;"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" style="text-align: left; padding: 0.9rem 1.2rem; font-weight: 700; display: flex; justify-content: space-between;" onclick="setLanguage('hi')">
+                        <span>🇮🇳 हिन्दी (Hindi)</span> <i class="fa-solid fa-check" id="langCheckHi" style="display: none;"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Settings Modal -->
+    <div id="settingsModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-gear"></i> App Settings</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body">
+                <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                    <div>
+                        <label style="font-weight: 700; font-size: 0.9rem;">Destination Alarm Ringtone</label>
+                        <select class="form-control" id="settingRingtone" style="margin-top: 0.35rem;">
+                            <option value="chime">Train Bell Chime (Default)</option>
+                            <option value="whistle">Loud Whistle</option>
+                            <option value="digital">Digital Pulse</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-weight: 700; font-size: 0.9rem;">Proximity Alarm Trigger Distance</label>
+                        <select class="form-control" id="settingAlarmDist" style="margin-top: 0.35rem;">
+                            <option value="0.5">500 Meters before stop</option>
+                            <option value="1.0" selected>1.0 Kilometer before stop (Recommended)</option>
+                            <option value="2.0">2.0 Kilometers before stop</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-weight: 700; font-size: 0.9rem;">GPS Telemetry Polling Rate</label>
+                        <select class="form-control" id="settingGpsRate" style="margin-top: 0.35rem;">
+                            <option value="5">Every 5 seconds (Real-time)</option>
+                            <option value="10" selected>Every 10 seconds (Balanced)</option>
+                            <option value="20">Every 20 seconds (Battery Saver)</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="saveSettings()" style="width: 100%; margin-top: 0.5rem; font-weight: 700;">
+                        Save Settings
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Share App Modal -->
+    <div id="shareModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-share-nodes text-primary"></i> Share TRANSITX</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body" style="text-align: center;">
+                <p class="text-muted">Share live PESIT bus tracking with your fellow college students:</p>
+                <div style="background: #f1f5f9; padding: 0.75rem 1rem; border-radius: 10px; font-family: monospace; font-size: 0.88rem; word-break: break-all; margin: 1rem 0;" id="shareUrlBox">
+                    http://localhost:5000/
+                </div>
+                <div style="display: flex; gap: 0.75rem; justify-content: center; margin-top: 1rem;">
+                    <button type="button" class="btn btn-primary" onclick="copyShareLink()">
+                        <i class="fa-solid fa-copy"></i> Copy Link
+                    </button>
+                    <a id="shareWhatsappLink" href="https://api.whatsapp.com/send?text=Track%20PESIT%20College%20Buses%20live%20on%20TRANSITX:%20http://localhost:5000/" target="_blank" class="btn btn-success">
+                        <i class="fa-brands fa-whatsapp"></i> WhatsApp
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Rate Us Modal -->
+    <div id="rateModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-star text-warning"></i> Rate TRANSITX</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body" style="text-align: center;">
+                <h4>How is your tracking experience?</h4>
+                <p class="text-muted small">Tap a star to rate our live campus bus ETA system:</p>
+
+                <div class="star-rating-box" id="starRatingRow">
+                    <i class="fa-solid fa-star active" onclick="setStarRating(1)"></i>
+                    <i class="fa-solid fa-star active" onclick="setStarRating(2)"></i>
+                    <i class="fa-solid fa-star active" onclick="setStarRating(3)"></i>
+                    <i class="fa-solid fa-star active" onclick="setStarRating(4)"></i>
+                    <i class="fa-solid fa-star active" onclick="setStarRating(5)"></i>
+                </div>
+
+                <textarea class="form-control" id="rateFeedbackText" rows="3" placeholder="Write a short review (optional)..." style="margin-bottom: 1rem;"></textarea>
+
+                <button type="button" class="btn btn-primary" onclick="submitRating()" style="width: 100%; font-weight: 700;">
+                    Submit Rating
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. Report Issue Modal -->
+    <div id="reportModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-triangle-exclamation text-danger"></i> Report Issue</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body">
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div>
+                        <label style="font-weight: 700; font-size: 0.9rem;">Issue Category</label>
+                        <select class="form-control" id="reportCategory" style="margin-top: 0.35rem;">
+                            <option value="delay">Bus Delay / Not on Schedule</option>
+                            <option value="gps">GPS Location Signal Out of Sync</option>
+                            <option value="stop">Incorrect Stop / Missing Stop</option>
+                            <option value="speed">Driver Over-speeding / Safety Concern</option>
+                            <option value="other">App Interface Bug / Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-weight: 700; font-size: 0.9rem;">Affected Route / Bus Number</label>
+                        <input type="text" class="form-control" id="reportBusInput" placeholder="e.g. Route 1 or KA-14-PES-101" style="margin-top: 0.35rem;">
+                    </div>
+                    <div>
+                        <label style="font-weight: 700; font-size: 0.9rem;">Describe the issue</label>
+                        <textarea class="form-control" id="reportDetailsInput" rows="3" placeholder="Provide details to help transport coordinators resolve this..." style="margin-top: 0.35rem;"></textarea>
+                    </div>
+                    <button type="button" class="btn btn-danger" onclick="submitReport()" style="width: 100%; font-weight: 700;">
+                        Submit Report to Transport Admin
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 8. Suggest a Feature Modal -->
+    <div id="suggestModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-lightbulb text-warning"></i> Suggest a Feature</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body">
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div>
+                        <label style="font-weight: 700; font-size: 0.9rem;">Feature Idea Title</label>
+                        <input type="text" class="form-control" id="suggestTitleInput" placeholder="e.g. Offline SMS tracking or seat availability indicator" style="margin-top: 0.35rem;">
+                    </div>
+                    <div>
+                        <label style="font-weight: 700; font-size: 0.9rem;">Explain how this would help students</label>
+                        <textarea class="form-control" id="suggestDetailsInput" rows="3" placeholder="Describe how your feature idea works..." style="margin-top: 0.35rem;"></textarea>
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="submitSuggestion()" style="width: 100%; font-weight: 700;">
+                        Send Feature Suggestion
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 9. View All Alerts Modal -->
+    <div id="alertsModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-bell text-primary"></i> Live Transit Alerts</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body">
+                <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                    <div style="padding: 0.85rem; border-left: 4px solid #f59e0b; background: #fefce8; border-radius: 8px;">
+                        <div style="display: flex; justify-content: space-between; font-weight: 700; color: #854d0e; font-size: 0.88rem;">
+                            <span>Route 1: KSRTC Central Stand</span> <span>10 mins ago</span>
+                        </div>
+                        <div style="font-size: 0.82rem; color: #713f12; margin-top: 0.25rem;">
+                            Heavy traffic reported near Gopi Circle and Durgigudi. Expected delay of approximately +4 to +6 minutes.
+                        </div>
+                    </div>
+                    <div style="padding: 0.85rem; border-left: 4px solid #10b981; background: #ecfdf5; border-radius: 8px;">
+                        <div style="display: flex; justify-content: space-between; font-weight: 700; color: #065f46; font-size: 0.88rem;">
+                            <span>Route 5: Bhadravathi Fleet</span> <span>25 mins ago</span>
+                        </div>
+                        <div style="font-size: 0.82rem; color: #047857; margin-top: 0.25rem;">
+                            Bus KA-14-PES-105 operating on schedule along NH-69 corridor. No delays reported.
+                        </div>
+                    </div>
+                    <div style="padding: 0.85rem; border-left: 4px solid #3b82f6; background: #eff6ff; border-radius: 8px;">
+                        <div style="display: flex; justify-content: space-between; font-weight: 700; color: #1e40af; font-size: 0.88rem;">
+                            <span>Evening Campus Departure Staging</span> <span>Today</span>
+                        </div>
+                        <div style="font-size: 0.82rem; color: #1d4ed8; margin-top: 0.25rem;">
+                            All return buses will stage at Sagar Road Main Gate bus bay starting at 4:35 PM. Departure sharp at 4:50 PM.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 10. How to Use This App Modal -->
+    <div id="helpModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box" style="width: 550px;">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-circle-question text-info"></i> How to Use TRANSITX</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body">
+                <div style="display: flex; flex-direction: column; gap: 1.1rem;">
+                    <div style="display: flex; gap: 0.85rem;">
+                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #1565c0; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0;">1</div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 0.95rem;">Select Origin &amp; Destination</div>
+                            <div style="font-size: 0.85rem; color: #64748b; margin-top: 0.2rem;">Choose your boarding stop under "From" and where you are heading under "To". The system automatically detects your route!</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.85rem;">
+                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #16a34a; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0;">2</div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 0.95rem;">Reverse Route with Swap (⇅)</div>
+                            <div style="font-size: 0.85rem; color: #64748b; margin-top: 0.2rem;">Click the green swap button on the right to flip between heading Towards Campus or Heading Home to Town.</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.85rem;">
+                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #f59e0b; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0;">3</div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 0.95rem;">Live Telemetry &amp; Stop Timeline</div>
+                            <div style="font-size: 0.85rem; color: #64748b; margin-top: 0.2rem;">Follow ordered stops on the timeline with live passing status, distance to stop, and remaining estimated arrival time.</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.85rem;">
+                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #9333ea; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0;">4</div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 0.95rem;">Proximity Destination Alarm</div>
+                            <div style="font-size: 0.85rem; color: #64748b; margin-top: 0.2rem;">Turn on the Alarm switch in the Destination Card. Your device will ring and vibrate when the bus reaches 1 km from your stop!</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 11. Pay College Fees Modal -->
+    <div id="payFeesModal" class="wmt-modal-backdrop">
+        <div class="wmt-modal-box" style="max-width: 820px; width: 95%; max-height: 92vh; overflow-y: auto;">
+            <div class="wmt-modal-header">
+                <h3><i class="fa-solid fa-indian-rupee-sign text-success"></i> PESITM College Fee Payment &amp; Receipt Submission</h3>
+                <button type="button" class="wmt-modal-close" onclick="closeAllModals()">&times;</button>
+            </div>
+            <div class="wmt-modal-body">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; align-items: start;">
+
+                    <!-- Official Fee Scanner Card -->
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 1rem; text-align: center;">
+                        <div style="font-weight: 800; color: #0f172a; font-size: 0.95rem; margin-bottom: 0.35rem;">FOR COLLEGE FEE PAYMENT ONLY</div>
+                        <div style="font-size: 0.78rem; color: #475569; margin-bottom: 0.65rem;">
+                            Scan the UPI QR Code below to pay college fees (State Bank - 4098)
+                        </div>
+                        <img src="/images/pesitm_fee_qr.jpg?v=2" alt="College Fee Payment QR Scanner"
+                             style="width: 100%; max-width: 240px; border-radius: 12px; border: 1.5px solid #94a3b8; background: #1e293b; box-shadow: 0 4px 12px rgba(15,23,42,0.12);">
+                        <div style="margin-top: 0.65rem; text-align: left; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 0.6rem 0.75rem; font-size: 0.76rem; color: #92400e;">
+                            <strong>Mandatory Details:</strong><br>
+                            1) Mention your Regular / Temporary USN and Contact Number in the UPI <em>Add Note / Message</em> box.<br>
+                            2) Upload your payment screenshot (with UTR) below to forward it to your department Accounts Coordinator.
+                        </div>
+                    </div>
+
+                    <!-- Fee Submission Form -->
+                    <form id="payFeesForm" onsubmit="submitPayFeesForm(event)" enctype="multipart/form-data">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                            <div style="grid-column: 1 / -1;">
+                                <label style="font-weight: 700; font-size: 0.84rem;">Enter Your Name *</label>
+                                <input type="text" id="feeStudentName" name="student_name" class="form-control"
+                                       th:value="${student_registration != null ? student_registration.fullName : (student_name ?: '')}"
+                                       placeholder="Full Name" required>
+                            </div>
+
+                            <div>
+                                <label style="font-weight: 700; font-size: 0.84rem;">Enter Your USN *</label>
+                                <input type="text" id="feeUsn" name="usn" class="form-control"
+                                       th:value="${student_registration != null ? (student_registration.usn ?: student_registration.studentIdCode) : ''}"
+                                       placeholder="e.g. 4PM23CS042" required>
+                            </div>
+
+                            <div>
+                                <label style="font-weight: 700; font-size: 0.84rem;">Department *</label>
+                                <select id="feeDepartment" name="department" class="form-control" onchange="updateFeeDeptMailInfo()" required>
+                                    <option value="">-- Select Branch --</option>
+                                    <option value="CSE">CSE</option>
+                                    <option value="ECE">ECE</option>
+                                    <option value="ISE">ISE</option>
+                                    <option value="EEE">EEE</option>
+                                    <option value="CV">CV (Civil)</option>
+                                    <option value="CSE(DS)">CSE(DS)</option>
+                                    <option value="CSD">CSD</option>
+                                    <option value="AI&ML">AI&amp;ML</option>
+                                    <option value="CE">CE</option>
+                                    <option value="ME">ME</option>
+                                    <option value="MBA">MBA</option>
+                                    <option value="MCA">MCA</option>
+                                </select>
+                            </div>
+
+                            <div id="feeDeptRoutePreview" style="grid-column: 1 / -1; display: none; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 0.55rem 0.75rem; font-size: 0.8rem; color: #1e40af;"></div>
+
+                            <div>
+                                <label style="font-weight: 700; font-size: 0.84rem;">Which Year *</label>
+                                <select id="feeYear" name="study_year" class="form-control" required>
+                                    <option value="">-- Select Year --</option>
+                                    <option value="First Year">First Year</option>
+                                    <option value="Second Year">Second Year</option>
+                                    <option value="Third Year">Third Year</option>
+                                    <option value="Fourth Year">Fourth Year</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label style="font-weight: 700; font-size: 0.84rem;">Section *</label>
+                                <input type="text" id="feeSection" name="section" class="form-control" placeholder="e.g. A, B, C" maxlength="10" required>
+                            </div>
+
+                            <div>
+                                <label style="font-weight: 700; font-size: 0.84rem;">Sem *</label>
+                                <select id="feeSemester" name="semester" class="form-control" required>
+                                    <option value="">-- Select Sem --</option>
+                                    <option value="1st Sem">1st Sem</option>
+                                    <option value="2nd Sem">2nd Sem</option>
+                                    <option value="3rd Sem">3rd Sem</option>
+                                    <option value="4th Sem">4th Sem</option>
+                                    <option value="5th Sem">5th Sem</option>
+                                    <option value="6th Sem">6th Sem</option>
+                                    <option value="7th Sem">7th Sem</option>
+                                    <option value="8th Sem">8th Sem</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label style="font-weight: 700; font-size: 0.84rem;">Contact Number</label>
+                                <input type="tel" id="feeContactPhone" name="contact_phone" class="form-control"
+                                       th:value="${student_registration != null ? student_registration.phone : ''}"
+                                       placeholder="10-digit mobile">
+                            </div>
+
+                            <div style="grid-column: 1 / -1;">
+                                <label style="font-weight: 700; font-size: 0.84rem;">Enter Your Mail ID *</label>
+                                <input type="email" id="feeStudentEmail" name="student_email" class="form-control"
+                                       th:value="${student_registration != null ? student_registration.email : ''}"
+                                       placeholder="e.g. teju@gmail.com" required>
+                            </div>
+
+                            <div style="grid-column: 1 / -1;">
+                                <label style="font-weight: 700; font-size: 0.84rem;">UTR / Transaction Ref No. (Optional)</label>
+                                <input type="text" id="feeUtrNumber" name="utr_number" class="form-control" placeholder="12-digit UPI / UTR number">
+                            </div>
+
+                            <div style="grid-column: 1 / -1;">
+                                <label style="font-weight: 700; font-size: 0.84rem;">Upload Fee Screenshot / Receipt File *</label>
+                                <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; background: #f8fafc; border: 1.5px dashed #94a3b8; border-radius: 8px; padding: 0.6rem 0.75rem;">
+                                    <label for="feeReceiptFile" class="btn btn-sm btn-outline-primary" style="margin: 0; cursor: pointer;">
+                                        <i class="fa-solid fa-upload"></i> Upload File / Screenshot
+                                    </label>
+                                    <input type="file" id="feeReceiptFile" name="receipt_file" accept="image/*,.pdf" style="display: none;" onchange="onFeeFileSelected(this)" required>
+                                    <span id="feeSelectedFileName" class="small text-muted">No file chosen (PNG, JPG, PDF up to 10MB)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="feeSubmitResult" style="display: none; margin-top: 0.85rem;"></div>
+
+                        <button type="submit" id="btnSubmitPayFees" class="btn btn-success" style="width: 100%; margin-top: 0.9rem; font-weight: 700; padding: 0.65rem;">
+                            <i class="fa-solid fa-paper-plane"></i> Submit &amp; Send to Department Email
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Global Toast -->
+    <div id="wmtToast" class="wmt-toast">
+        <i class="fa-solid fa-circle-check text-success"></i>
+        <span id="wmtToastMsg">Action completed</span>
+    </div>
+    <div id="alarmTriggeredModal" class="alarm-modal-backdrop" style="display: none;">
+        <div class="alarm-modal-box">
+            <div class="alarm-modal-bell">
+                <i class="fa-solid fa-bell"></i>
+            </div>
+            <h2 class="alarm-modal-title">Bus Approaching Stop!</h2>
+            <p class="alarm-modal-subtitle" id="alarmTriggeredSub">Your college bus is arriving near your selected destination.</p>
+
+            <div class="alarm-modal-metrics">
+                <div class="alarm-modal-metric">
+                    <span class="alarm-modal-metric-label">Destination Stop</span>
+                    <span class="alarm-modal-metric-val text-primary" id="alarmModalStopName">--</span>
+                </div>
+                <div class="alarm-modal-metric">
+                    <span class="alarm-modal-metric-label">Current Distance</span>
+                    <span class="alarm-modal-metric-val" id="alarmModalDistance">-- km</span>
+                </div>
+            </div>
+
+            <div class="alarm-modal-actions">
+                <button type="button" class="alarm-btn-dismiss" onclick="dismissDestinationAlarm()">
+                    <i class="fa-solid fa-bell-slash"></i> Dismiss / Stop Alarm
+                </button>
+                <button type="button" class="alarm-btn-snooze" onclick="snoozeDestinationAlarm(2)">
+                    <i class="fa-solid fa-clock"></i> Snooze (2 mins)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JavaScript library -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Immediate UI Helper & Safe Global Stubs -->
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        window.ALL_ROUTES = /*[[${routes}]]*/ [];
+        window.ALL_BUSES = /*[[${buses}]]*/ [];
+
+        // Ensure toggleMapView is immediately available for inline onclick bindings
+        window.toggleMapView = function(showMap) {
+            console.log('[TRANSITX] Immediate toggleMapView called:', showMap);
+            var overlay = document.getElementById('mapFullscreenOverlay');
+            if (!overlay) return;
+            if (showMap) {
+                overlay.classList.add('active');
+                document.body.style.overflow = 'hidden';
+                if (typeof window.initLeafletMap === 'function' && !window.map) {
+                    window.initLeafletMap();
+                }
+                setTimeout(function() {
+                    if (window.map) {
+                        window.map.invalidateSize();
+                        if (window.lastKnownLocation && window.lastKnownLocation.latitude) {
+                            var coords = [parseFloat(window.lastKnownLocation.latitude), parseFloat(window.lastKnownLocation.longitude)];
+                            window.map.setView(coords, 14);
+                            if (window.busMarker) window.busMarker.openPopup();
+                        } else if (typeof window.fitRouteBounds === 'function') {
+                            window.fitRouteBounds();
+                        }
+                    }
+                }, 200);
+            } else {
+                overlay.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+        };
+        /*]]>*/
+    </script>
+
+    <!-- Firebase Realtime Database SDK & Shared GPS Sync Layer -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+    <script src="/js/location_label.js?v=69"></script>
+    <script src="/js/firebase_gps_sync.js?v=71"></script>
+
+    <!-- Google Maps JavaScript API (loaded natively when app.google.maps.api-key is configured) -->
+    <script th:if="${google_maps_api_key != null and !#strings.isEmpty(google_maps_api_key)}"
+            th:src="'https://maps.googleapis.com/maps/api/js?key=' + ${google_maps_api_key} + '&libraries=places,geometry'"></script>
+
+    <!-- Embedded Google Maps-like Student Live Navigation Engine -->
+    <script src="/js/student_google_maps.js?v=75"></script>
+
+    <!-- Student Dashboard Map & Tracking Logic with Cache-Busting Version Query -->
+    <script src="/js/student_map.js?v=76"></script>
+</body>
+</html>

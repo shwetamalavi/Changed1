@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="htmlhead(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title != null ? title + ' | TRANSITX' : 'TRANSITX-Real-Time bus Tracking and ETA System'}">TRANSITX-Real-Time bus Tracking and ETA System</title>
+
+    <!-- Google Fonts: Inter, Outfit & Noto Sans Kannada -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <!-- Application Stylesheet -->
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+    <!-- Top Navigation Bar -->
+    <nav class="navbar" th:fragment="navbar">
+        <div class="nav-container">
+            <a href="/" class="brand-link">
+                <div class="brand-icon-wrapper">
+                    <i class="fa-solid fa-bus"></i>
+                </div>
+                <div class="brand-text-group">
+                    <span class="brand-title">TRANSITX</span>
+                    <span class="brand-subtitle">Real-Time Bus Tracking &amp; ETA System</span>
+                </div>
+            </a>
+
+            <div class="nav-links">
+                <!-- If Logged In -->
+                <div th:if="${session.user_id != null}" style="display: flex; align-items: center; gap: 0.85rem;">
+                    <a href="/" class="nav-item" title="Main Portal Selection">
+                        <i class="fa-solid fa-house"></i> Main Portal
+                    </a>
+                    <a th:if="${session.role == 'student'}" href="/student/dashboard" class="nav-item">
+                        <i class="fa-solid fa-map-location-dot"></i> Live Tracking
+                    </a>
+                    <a th:if="${session.role == 'driver'}" th:href="${is_school_pu == true ? '/school-pu/driver/dashboard' : '/driver/dashboard'}" class="nav-item">
+                        <i class="fa-solid fa-gauge-high"></i> Driver Console
+                    </a>
+                    <a th:if="${session.role == 'admin' or session.role == 'super_admin'}" href="/admin/dashboard" class="nav-item">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span th:text="${session.role == 'super_admin' ? 'Super Admin Console' : 'Admin Console'}">Admin Console</span>
+                    </a>
+                    <a th:if="${session.role == 'parent'}" href="/school-pu/parent/dashboard" class="nav-item">
+                        <i class="fa-solid fa-children"></i> Parent Portal
+                    </a>
+
+                    <div class="user-badge">
+                        <div class="user-avatar-circle" th:text="${#strings.toUpperCase(#strings.substring(session.full_name ?: session.username, 0, 1))}">U</div>
+                        <span class="user-name" th:text="${session.full_name ?: session.username}">User</span>
+                        <span th:class="'role-pill role-' + ${session.role}" th:text="${#strings.capitalize(session.role)}">Role</span>
+                    </div>
+
+                    <a href="/logout" class="btn-logout" title="Sign Out">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                        <span>Logout</span>
+                    </a>
+                </div>
+
+                <!-- If Guest -->
+                <div th:if="${session.user_id == null}" style="display: flex; align-items: center; gap: 0.75rem;">
+                    <a href="/" class="nav-item" title="Main Portal Selection">
+                        <i class="fa-solid fa-house"></i> Main Portal
+                    </a>
+                    <a href="/login" class="nav-item">
+                        <i class="fa-solid fa-right-to-bracket"></i> Sign In
+                    </a>
+                    <a href="/register" class="btn btn-primary btn-sm">
+                        <i class="fa-solid fa-user-plus"></i> Student Sign Up
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Flash Messages Container -->
+    <div class="alerts-container" th:fragment="alerts">
+        <div th:if="${success != null}" class="alert alert-success" role="alert">
+            <div class="alert-icon"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="alert-message" th:text="${success}">Success message</div>
+            <button type="button" class="alert-close" onclick="this.parentElement.remove();">&times;</button>
+        </div>
+        <div th:if="${error != null}" class="alert alert-danger" role="alert">
+            <div class="alert-icon"><i class="fa-solid fa-circle-exclamation"></i></div>
+            <div class="alert-message" th:text="${error}">Error message</div>
+            <button type="button" class="alert-close" onclick="this.parentElement.remove();">&times;</button>
+        </div>
+        <div th:if="${warning != null}" class="alert alert-warning" role="alert">
+            <div class="alert-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div class="alert-message" th:text="${warning}">Warning message</div>
+            <button type="button" class="alert-close" onclick="this.parentElement.remove();">&times;</button>
+        </div>
+        <div th:if="${info != null}" class="alert alert-info" role="alert">
+            <div class="alert-icon"><i class="fa-solid fa-circle-info"></i></div>
+            <div class="alert-message" th:text="${info}">Info message</div>
+            <button type="button" class="alert-close" onclick="this.parentElement.remove();">&times;</button>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer" th:fragment="footer">
+        <div class="footer-container">
+            <p><strong>TRANSITX-Real-Time bus Tracking and ETA System</strong> &bull; PES Institute of Technology and Management (PESITM), Shivamogga</p>
+            <p class="footer-sub">&copy; 2026 PESITM Campus Transportation Platform &bull; Powered by OpenStreetMap &amp; Real-Time Smartphone Telemetry</p>
+        </div>
+    </footer>
+
+</body>
+</html>

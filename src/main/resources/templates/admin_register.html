@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{base :: htmlhead('Admin Registration')}"></head>
+<body class="auth-page">
+
+    <nav th:replace="~{base :: navbar}"></nav>
+    <div th:replace="~{base :: alerts}"></div>
+
+    <main class="main-content">
+        <div class="auth-wrapper">
+            <div class="auth-split-card auth-split-card-wide">
+
+                <!-- Left Showcase Panel -->
+                <div class="auth-brand-side">
+                    <div class="auth-brand-header">
+                        <div class="brand-icon-wrapper">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <div class="brand-text-group">
+                            <span class="brand-title">TRANSITX</span>
+                            <span class="brand-subtitle">Admin Authorization Portal</span>
+                        </div>
+                    </div>
+
+                    <div class="auth-brand-hero">
+                        <h2>Department &amp; Transport Admin Access</h2>
+                        <p>Register using your Official College Email ID. Every new Admin account starts in <strong>PENDING</strong> status and must be reviewed and approved by the Super Admin before accessing the Admin Dashboard.</p>
+
+                        <div class="auth-feature-pills">
+                            <div class="auth-feature-pill">
+                                <i class="fa-solid fa-user-check"></i>
+                                <span>Role-Based Access Control enforced server-side</span>
+                            </div>
+                            <div class="auth-feature-pill">
+                                <i class="fa-solid fa-lock"></i>
+                                <span>Passwords secured with BCrypt encryption</span>
+                            </div>
+                            <div class="auth-feature-pill">
+                                <i class="fa-solid fa-building-shield"></i>
+                                <span>Exclusive Super Admin approval &amp; audit trail</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="auth-brand-footer">
+                        <span>PES Institute of Technology and Management (PESITM), Shivamogga</span>
+                    </div>
+                </div>
+
+                <!-- Right Form Panel -->
+                <div class="auth-form-side">
+                    <div class="auth-header">
+                        <h2>Admin Registration</h2>
+                        <p>Submit your details for Super Admin approval.</p>
+                    </div>
+
+                    <div class="alert alert-info" style="font-size: 0.85rem; padding: 0.65rem 0.9rem; margin-bottom: 1rem;">
+                        <i class="fa-solid fa-clock"></i> New Admin registrations are created with <strong>PENDING</strong> status and cannot access Admin controls until approved.
+                    </div>
+
+                    <form method="POST" action="/admin/register" class="auth-form" id="adminRegisterForm">
+                        <div class="form-row">
+                            <div class="form-group col-half">
+                                <label for="admName"><i class="fa-regular fa-user"></i> Admin Name *</label>
+                                <input type="text" id="admName" name="name" class="form-control" th:value="${adm_name}" placeholder="e.g. Dr. Kavitha Rao" required>
+                            </div>
+                            <div class="form-group col-half">
+                                <label for="admEmail"><i class="fa-regular fa-envelope"></i> Official College Email ID *</label>
+                                <input type="email" id="admEmail" name="email" class="form-control" th:value="${adm_email}" placeholder="e.g. kavitha.cse@pesitm.edu" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group col-half">
+                                <label for="admPhone"><i class="fa-solid fa-phone"></i> Contact Number *</label>
+                                <input type="tel" id="admPhone" name="phone" class="form-control" th:value="${adm_phone}" placeholder="10-digit mobile number" required>
+                            </div>
+                            <div class="form-group col-half">
+                                <label for="admDept"><i class="fa-solid fa-building-columns"></i> Department *</label>
+                                <select id="admDept" name="department" class="form-control" required>
+                                    <option value="" disabled th:selected="${adm_dept == null or #strings.isEmpty(adm_dept)}">Select Department...</option>
+                                    <option value="CSE" th:selected="${adm_dept == 'CSE'}">CSE</option>
+                                    <option value="ECE" th:selected="${adm_dept == 'ECE'}">ECE</option>
+                                    <option value="ISE" th:selected="${adm_dept == 'ISE'}">ISE</option>
+                                    <option value="EEE" th:selected="${adm_dept == 'EEE'}">EEE</option>
+                                    <option value="CV" th:selected="${adm_dept == 'CV'}">CV (Civil)</option>
+                                    <option value="CSE(DS)" th:selected="${adm_dept == 'CSE(DS)'}">CSE(DS) &amp; CSD</option>
+                                    <option value="AI&ML" th:selected="${adm_dept == 'AI&ML'}">AI&amp;ML</option>
+                                    <option value="ME" th:selected="${adm_dept == 'ME'}">ME (Mechanical)</option>
+                                    <option value="MBA" th:selected="${adm_dept == 'MBA'}">MBA / MCA</option>
+                                    <option value="Transport & Administration" th:selected="${adm_dept == 'Transport & Administration'}">Transport &amp; Administration</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group col-half">
+                                <label for="admPassword"><i class="fa-solid fa-lock"></i> Password *</label>
+                                <div class="password-input-group">
+                                    <input type="password" id="admPassword" name="password" class="form-control" placeholder="Min. 6 chars" minlength="6" required>
+                                    <button type="button" class="toggle-password" onclick="toggleAdminPwd('admPassword', this)" title="Show/Hide">
+                                        <i class="fa-regular fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="form-group col-half">
+                                <label for="admConfirmPassword"><i class="fa-solid fa-check-double"></i> Confirm Password *</label>
+                                <div class="password-input-group">
+                                    <input type="password" id="admConfirmPassword" name="confirm_password" class="form-control" placeholder="Re-enter password" minlength="6" required>
+                                    <button type="button" class="toggle-password" onclick="toggleAdminPwd('admConfirmPassword', this)" title="Show/Hide">
+                                        <i class="fa-regular fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block btn-lg mt-3">
+                            <i class="fa-solid fa-user-shield"></i> Submit Admin Registration (Pending Approval)
+                        </button>
+                    </form>
+
+                    <div class="auth-footer">
+                        <p>Already approved? <a href="/login?role=admin">Admin Login here</a></p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{base :: footer}"></footer>
+
+    <script>
+        function toggleAdminPwd(fieldId, btn) {
+            const input = document.getElementById(fieldId);
+            const icon = btn.querySelector('i');
+            if (!input || !icon) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{base :: htmlhead('Parent Bus Tracker - TRANSITX')}">
+</head>
+<body class="parent-portal-page" style="background: #f1f5f9; font-family: 'Inter', sans-serif;">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+    <nav th:replace="~{base :: navbar}"></nav>
+    <div th:replace="~{base :: alerts}"></div>
+
+    <main class="main-content" style="padding: 1.5rem 1rem; min-height: calc(100vh - 120px);">
+        <div style="max-width: 1200px; margin: 0 auto;">
+
+            <!-- Header & Multi-Child Switcher -->
+            <div style="background: white; border-radius: 16px; padding: 1.25rem 1.75rem; border: 1px solid #e2e8f0; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <div style="width: 48px; height: 48px; border-radius: 12px; background: #059669; color: white; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                        <i class="fa-solid fa-children"></i>
+                    </div>
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <h2 style="margin: 0; font-size: 1.35rem; font-weight: 800; color: #0f172a;">Parent Portal</h2>
+                            <span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.2rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700;">
+                                <i class="fa-solid fa-lock"></i> Strict Privacy Protected
+                            </span>
+                        </div>
+                        <p style="margin: 0.2rem 0 0 0; color: #64748b; font-size: 0.85rem;">
+                            Welcome, <strong th:text="${parent.fullName}">Parent</strong> &bull; Phone: <span th:text="${parent.phone}">9845112233</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Child Switcher (if multiple children linked) -->
+                <div th:if="${#lists.size(children) > 1}" style="display: flex; align-items: center; gap: 0.5rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: #475569;">Select Child:</label>
+                    <div style="display: flex; gap: 0.35rem;">
+                        <a th:each="c : ${children}" th:href="@{'/school-pu/parent/dashboard?child_id=' + ${c.id}}"
+                           th:classappend="${active_child != null && active_child.id == c.id} ? 'active-child-pill' : 'child-pill'"
+                           style="padding: 0.35rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none;"
+                           th:styleappend="${active_child != null && active_child.id == c.id} ? 'background: #059669; color: white;' : 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;'">
+                            <span th:text="${c.studentName}">Child Name</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Case 1: No Child Linked -->
+            <div th:if="${active_child == null}" style="background: white; border-radius: 16px; padding: 3rem; text-align: center; border: 1px solid #e2e8f0;">
+                <div style="font-size: 3rem; color: #94a3b8; margin-bottom: 1rem;"><i class="fa-solid fa-user-slash"></i></div>
+                <h3 style="color: #0f172a; font-weight: 700;">No Child Linked Yet</h3>
+                <p style="color: #64748b; max-width: 500px; margin: 0 auto 1.5rem auto;">
+                    Your parent account has been created, but your child has not yet been linked by the transport administration. Please contact the school office with your phone number (<strong th:text="${parent.phone}"></strong>).
+                </p>
+                <a href="/school-pu" class="btn btn-secondary">Return to Portal Hub</a>
+            </div>
+
+            <!-- Case 2: Child Linked -> Main Dashboard -->
+            <div th:if="${active_child != null}">
+
+                <!-- Proximity Alert Banner (Triggered when bus is within 1 km) -->
+                <div id="arrivalAlertBanner" style="display: none; background: #fef2f2; border: 2px solid #ef4444; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; align-items: center; gap: 1rem; color: #991b1b; animation: pulse 2s infinite;">
+                    <div style="font-size: 1.75rem;"><i class="fa-solid fa-bell"></i></div>
+                    <div style="flex: 1;">
+                        <strong style="font-size: 1.05rem; display: block;">Bus Arrival Proximity Notice!</strong>
+                        <span id="arrivalAlertText">The bus is approaching your pickup stop (<span th:text="${active_child.pickupStopName}">Stop</span>). Please be ready for boarding.</span>
+                    </div>
+                </div>
+
+                <!-- Child Information & Schedule Strip -->
+                <div style="background: white; border-radius: 16px; padding: 1.5rem; border: 1px solid #e2e8f0; margin-bottom: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid #f1f5f9;">
+                        
+                        <!-- Student Identity -->
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.35rem;">
+                                <h3 style="margin: 0; font-size: 1.4rem; font-weight: 800; color: #0f172a;" th:text="${active_child.studentName}">Aarav Sharma</h3>
+                                <!-- Category Badge -->
+                                <span th:if="${active_child.studentCategory == 'school'}" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.25rem 0.65rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 700;">
+                                    <i class="fa-solid fa-school"></i> School Student
+                                </span>
+                                <span th:if="${active_child.studentCategory == 'pu'}" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 0.25rem 0.65rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 700;">
+                                    <i class="fa-solid fa-graduation-cap"></i> PU College Student
+                                </span>
+                            </div>
+                            <div style="font-size: 0.88rem; color: #64748b;">
+                                Roll No: <strong class="font-mono text-dark" th:text="${active_child.studentRollNumber}">SCH-05A</strong> &bull;
+                                Class: <strong th:text="${active_child.studentGrade}">5th Standard</strong> 
+                                <span th:if="${active_child.studentSection != null}" th:text="'(Sec ' + ${active_child.studentSection} + ')'">(Sec A)</span>
+                            </div>
+                        </div>
+
+                        <!-- Live Trip Status Badge -->
+                        <div style="text-align: right;">
+                            <div th:if="${is_trip_live}" style="display: inline-flex; align-items: center; gap: 0.5rem; background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 0.4rem 0.95rem; border-radius: 9999px; font-weight: 700; font-size: 0.85rem;">
+                                <i class="fa-solid fa-circle" style="font-size: 0.55rem; color: #16a34a; animation: pulse 1.5s infinite;"></i>
+                                <span>Bus On Active Shift</span>
+                            </div>
+                            <div th:unless="${is_trip_live}" style="display: inline-flex; align-items: center; gap: 0.5rem; background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; padding: 0.4rem 0.95rem; border-radius: 9999px; font-weight: 600; font-size: 0.85rem;">
+                                <i class="fa-solid fa-circle" style="font-size: 0.55rem; color: #94a3b8;"></i>
+                                <span>Bus Currently Idle / Off Duty</span>
+                            </div>
+                            <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 0.25rem;" id="lastUpdateNotice">
+                                <span th:if="${latest_location != null}" th:text="'GPS updated: ' + ${latest_location.timeAgo}">Updated</span>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- 4-Grid Transit Details -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+                        
+                        <!-- 1. Assigned Bus -->
+                        <div style="background: #f8fafc; border-radius: 10px; padding: 1rem; border: 1px solid #e2e8f0;">
+                            <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Assigned Bus</span>
+                            <div style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-top: 0.2rem;" th:text="${active_child.busNumber ?: 'Not Assigned'}">KA-14-SCH-201</div>
+                            <small style="color: #059669; font-weight: 600;" th:text="${active_child.busName}">PES School Bus</small>
+                        </div>
+
+                        <!-- 2. Assigned Route -->
+                        <div style="background: #f8fafc; border-radius: 10px; padding: 1rem; border: 1px solid #e2e8f0;">
+                            <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Assigned Route</span>
+                            <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a; margin-top: 0.2rem;" th:text="${active_child.routeName ?: 'Not Assigned'}">School Route 1</div>
+                            <small style="color: #64748b;">PES Campus Line</small>
+                        </div>
+
+                        <!-- 3. Pickup Schedule -->
+                        <div style="background: #f8fafc; border-radius: 10px; padding: 1rem; border: 1px solid #e2e8f0;">
+                            <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Morning Pickup</span>
+                            <div style="font-size: 1.1rem; font-weight: 800; color: #059669; margin-top: 0.2rem;" th:text="${active_child.pickupTime ?: '07:45 AM'}">07:45 AM</div>
+                            <small style="color: #334155; font-weight: 600;"><i class="fa-solid fa-location-dot" style="color: #059669;"></i> <span th:text="${active_child.pickupStopName ?: 'Assigned Stop'}">Gopala</span></small>
+                        </div>
+
+                        <!-- 4. Evening Drop Schedule -->
+                        <div style="background: #f8fafc; border-radius: 10px; padding: 1rem; border: 1px solid #e2e8f0;">
+                            <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Evening Drop</span>
+                            <div style="font-size: 1.1rem; font-weight: 800; color: #0284c7; margin-top: 0.2rem;" th:text="${active_child.dropTime ?: '04:15 PM'}">04:15 PM</div>
+                            <small style="color: #334155; font-weight: 600;"><i class="fa-solid fa-location-dot" style="color: #0284c7;"></i> <span th:text="${active_child.dropStopName ?: 'PES Main Gate'}">PES Gate</span></small>
+                        </div>
+
+                    </div>
+
+                    <!-- Driver Contact Strip (if available) -->
+                    <div th:if="${active_child.driverName != null}" style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                        <div style="font-size: 0.85rem; color: #475569;">
+                            <i class="fa-solid fa-id-card" style="color: #0284c7;"></i> Assigned Driver: <strong th:text="${active_child.driverName}">Driver Name</strong>
+                        </div>
+                        <div th:if="${active_child.driverPhone != null && !active_child.driverPhone.isEmpty()}">
+                            <a th:href="'tel:' + ${active_child.driverPhone}" style="display: inline-flex; align-items: center; gap: 0.4rem; background: #059669; color: white; padding: 0.35rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none;">
+                                <i class="fa-solid fa-phone"></i> Call Driver (<span th:text="${active_child.driverPhone}"></span>)
+                            </a>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Live Map & ETA Tracking Section -->
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: start;">
+                    
+                    <!-- Left: Interactive Leaflet Map -->
+                    <div style="background: white; border-radius: 16px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+                            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #0f172a;">
+                                <i class="fa-solid fa-map-location-dot" style="color: #059669;"></i> Live Bus Location
+                            </h3>
+                            <span id="mapStatusBadge" style="font-size: 0.78rem; font-weight: 600; color: #059669;">
+                                Auto-refreshing every 4s
+                            </span>
+                        </div>
+
+                        <!-- Leaflet Map Element -->
+                        <div id="parentTrackingMap" style="height: 480px; width: 100%; border-radius: 12px; border: 1px solid #cbd5e1; z-index: 1;"></div>
+                    </div>
+
+                    <!-- Right: Dynamic ETA & Stop Milestones Card -->
+                    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+
+                        <!-- Dynamic ETA Card -->
+                        <div style="background: white; border-radius: 16px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                            <span style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Live Estimated Arrival (ETA)</span>
+                            
+                            <div th:if="${is_trip_live}">
+                                <div id="etaDisplayNumber" style="font-size: 1.75rem; font-weight: 800; color: #059669; margin: 0.35rem 0;" th:text="${eta_info.eta_text ?: 'Calculating...'}">
+                                    -- mins
+                                </div>
+                                <div style="font-size: 0.85rem; color: #475569;" id="etaSubText">
+                                    Distance to your stop: <strong id="etaDistance" th:text="${eta_info.distance_km != null ? eta_info.distance_km + ' km' : 'Detecting...'}">-- km</strong>
+                                </div>
+                            </div>
+
+                            <div th:unless="${is_trip_live}" style="margin-top: 0.5rem;">
+                                <div style="font-size: 1.1rem; font-weight: 700; color: #64748b;">Shift Not Started</div>
+                                <p style="font-size: 0.82rem; color: #94a3b8; margin: 0.25rem 0 0 0;">
+                                    The driver will broadcast live GPS coordinates as soon as the scheduled trip starts.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Upcoming Route Stops Timeline -->
+                        <div style="background: white; border-radius: 16px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                            <h4 style="margin: 0 0 0.85rem 0; font-size: 0.95rem; font-weight: 700; color: #0f172a;">
+                                <i class="fa-solid fa-route" style="color: #0284c7;"></i> Route Stops Sequence
+                            </h4>
+
+                            <div style="display: flex; flex-direction: column; gap: 0.6rem; max-height: 320px; overflow-y: auto;">
+                                <div th:each="st : ${route_stops}" style="display: flex; align-items: center; gap: 0.65rem; padding: 0.4rem 0.6rem; border-radius: 8px;"
+                                     th:styleappend="${st.id == active_child.pickupStopId} ? 'background: #ecfdf5; border: 1px solid #a7f3d0;' : 'background: #f8fafc;'">
+                                    
+                                    <div style="width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700;"
+                                         th:styleappend="${st.id == active_child.pickupStopId} ? 'background: #059669; color: white;' : 'background: #cbd5e1; color: #334155;'"
+                                         th:text="${st.stopOrder}">1</div>
+
+                                    <div style="flex: 1;">
+                                        <div style="font-size: 0.85rem; font-weight: 600; color: #0f172a;" th:text="${st.stopName}">Stop Name</div>
+                                        <div th:if="${st.id == active_child.pickupStopId}" style="font-size: 0.72rem; color: #047857; font-weight: 700;">
+                                            <i class="fa-solid fa-star"></i> Your Child's Scheduled Pickup Stop
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="/js/location_label.js?v=60"></script>
+
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        const ACTIVE_MAP_ID = /*[[${active_child != null ? active_child.id : null}]]*/ null;
+        const PICKUP_STOP_LAT = /*[[${active_child != null && active_child.pickupStopLat != null ? active_child.pickupStopLat : 13.9289}]]*/ 13.9289;
+        const PICKUP_STOP_LON = /*[[${active_child != null && active_child.pickupStopLon != null ? active_child.pickupStopLon : 75.5680}]]*/ 75.5680;
+        const PICKUP_STOP_NAME = /*[[${active_child != null ? active_child.pickupStopName : 'Pickup Stop'}]]*/ 'Pickup Stop';
+        /*]]>*/
+
+        let parentMap = null;
+        let busMarker = null;
+        let pickupMarker = null;
+
+        function initParentMap() {
+            const mapEl = document.getElementById('parentTrackingMap');
+            if (!mapEl || !ACTIVE_MAP_ID) return;
+
+            parentMap = L.map('parentTrackingMap').setView([PICKUP_STOP_LAT, PICKUP_STOP_LON], 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(parentMap);
+
+            // Add Pickup Stop Marker (Gold/Green Star)
+            const pickupIcon = L.divIcon({
+                className: 'pickup-marker-icon',
+                html: `<div style="background: #eab308; color: white; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); font-size: 15px;"><i class="fa-solid fa-star"></i></div>`,
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
+            });
+
+            pickupMarker = L.marker([PICKUP_STOP_LAT, PICKUP_STOP_LON], { icon: pickupIcon }).addTo(parentMap);
+            pickupMarker.bindPopup(`<strong>Your Child's Pickup Stop</strong><br>${PICKUP_STOP_NAME}`).openPopup();
+
+            pollChildBusLocation();
+            setInterval(pollChildBusLocation, 2000);
+        }
+
+        async function pollChildBusLocation() {
+            if (!ACTIVE_MAP_ID) return;
+
+            try {
+                const res = await fetch(`/school-pu/parent/api/track-child-bus?map_id=${ACTIVE_MAP_ID}`, { cache: 'no-store' });
+                const data = await res.json();
+                if (!data || !data.success) return;
+
+                const busIcon = L.divIcon({
+                    className: 'live-bus-marker',
+                    html: `<div style="background: #059669; color: white; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid white; box-shadow: 0 4px 8px rgba(0,0,0,0.3); font-size: 18px;"><i class="fa-solid fa-bus"></i></div>`,
+                    iconSize: [38, 38],
+                    iconAnchor: [19, 19]
+                });
+
+                if (data.is_active_trip && data.has_location) {
+                    const latLng = [data.latitude, data.longitude];
+                    const resolver = window.LocationLabelResolver;
+                    const esc = resolver ? resolver.escapeHtml : (s) => String(s ?? '');
+                    const locKey = resolver ? resolver.makeKey(data.latitude, data.longitude) : null;
+                    const cached = resolver ? resolver.getCached(data.latitude, data.longitude) : null;
+                    const makePopupHtml = (geo) => `
+                        <div style="font-family: 'Inter', sans-serif; max-width: 240px;">
+                            <strong style="color: #059669; font-size: 14px;">${esc(data.bus_number)}</strong><br>
+                            <span>${esc(data.bus_name)}</span><br>
+                            <span style="font-size: 12px; color: #64748b;">Driver: ${esc(data.driver_name || 'Assigned')}</span><br>
+                            ${geo && geo.full_address ? `<span style="font-size: 11px; color: #0f172a; display:block; margin: 3px 0;"><strong>Location:</strong> ${esc(geo.full_address)}</span>` : ''}
+                            <span style="font-size: 12px; color: #10b981; font-weight: 700;">Speed: ${data.speed || 0} km/h</span>
+                        </div>
+                    `;
+                    const popupHtml = makePopupHtml(cached);
+
+                    if (busMarker) {
+                        busMarker.setLatLng(latLng);
+                        busMarker.setPopupContent(popupHtml);
+                    } else {
+                        busMarker = L.marker(latLng, { icon: busIcon }).addTo(parentMap);
+                        busMarker.bindPopup(popupHtml);
+                    }
+                    if (resolver && !cached && locKey) {
+                        resolver.resolve(data.latitude, data.longitude).then((geo) => {
+                            if (busMarker && resolver.makeKey(busMarker.getLatLng().lat, busMarker.getLatLng().lng) === locKey) {
+                                busMarker.setPopupContent(makePopupHtml(geo));
+                            }
+                        });
+                    }
+
+                    // Update Live ETA display
+                    if (data.pickup_eta_text) {
+                        const etaNum = document.getElementById('etaDisplayNumber');
+                        const etaDist = document.getElementById('etaDistance');
+                        if (etaNum) etaNum.innerText = data.pickup_eta_text;
+                        if (etaDist) etaDist.innerText = data.pickup_distance_km + ' km';
+                    }
+
+                    // Check Proximity Alert (< 1.0 km)
+                    const alertBanner = document.getElementById('arrivalAlertBanner');
+                    if (alertBanner) {
+                        if (data.is_arriving) {
+                            alertBanner.style.display = 'flex';
+                        } else {
+                            alertBanner.style.display = 'none';
+                        }
+                    }
+
+                    // Update last update notice
+                    const notice = document.getElementById('lastUpdateNotice');
+                    if (notice && data.time_ago) {
+                        notice.innerText = `GPS updated: ${data.time_ago}`;
+                    }
+                }
+            } catch (err) {
+                console.warn('Parent tracking error:', err);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initParentMap();
+        });
+    </script>
+
+    <footer th:replace="~{base :: footer}"></footer>
+
+</body>
+</html>

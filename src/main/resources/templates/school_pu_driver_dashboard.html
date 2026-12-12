@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{base :: htmlhead('School & PU Driver Console - TRANSITX')}">
+</head>
+<body class="driver-console-page">
+
+    <nav th:replace="~{base :: navbar}"></nav>
+    <div th:replace="~{base :: alerts}"></div>
+
+    <main class="main-content">
+        <div class="driver-container">
+
+            <!-- Top Header & Driver Card -->
+            <header class="driver-header-card">
+                <div class="driver-profile-info">
+                    <div class="driver-avatar">
+                        <i class="fa-solid fa-id-card"></i>
+                    </div>
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <h2 style="font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 0;">
+                                <span data-i18n="driver_title">Driver</span>: <span th:text="${driver.fullName}">Driver Name</span>
+                            </h2>
+                            <span class="badge" style="background: #059669; color: white; padding: 0.25rem 0.65rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700;">
+                                <i class="fa-solid fa-school"></i> School &amp; PU Transit Fleet
+                            </span>
+                        </div>
+                        <div class="driver-meta" style="margin-top: 0.35rem;">
+                            <span><i class="fa-solid fa-file-contract"></i> <span data-i18n="license">License: </span><span class="font-mono" th:text="${driver.licenseNumber}">DL-KA-14</span></span>
+                            <span><i class="fa-solid fa-phone"></i> <span data-i18n="phone">Phone: </span><span class="font-mono" th:text="${driver.phone}">9876543210</span></span>
+                            <span><i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="experience">Experience: </span><span th:text="${driver.experienceYears}">5</span> <span data-i18n="years">Years</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <!-- Bilingual Language Toggle Button -->
+                    <button type="button" id="driverLangToggleBtn" class="driver-lang-btn" onclick="toggleDriverLanguage()" title="Change Language / ಭಾಷೆ ಬದಲಾಯಿಸಿ" style="padding: 0.45rem 1rem; border-radius: 9999px; font-size: 0.9rem; font-weight: 700;">
+                        <i class="fa-solid fa-globe"></i> ಭಾಷೆ: <strong>ಕನ್ನಡ</strong>
+                    </button>
+
+                    <span th:if="${active_trip != null}" class="badge badge-success badge-lg pulse-badge" id="driverTripStatusBadge" data-i18n="trip_in_progress">
+                        <i class="fa-solid fa-circle-dot"></i> Trip In Progress
+                    </span>
+                    <span th:if="${active_trip == null}" class="badge badge-secondary badge-lg" id="driverTripStatusBadge" data-i18n="off_duty">
+                        <i class="fa-solid fa-circle"></i> Off Duty / Ready
+                    </span>
+                </div>
+            </header>
+
+            <div class="driver-grid">
+
+                <!-- Column 1: Trip Control Card -->
+                <div class="driver-card">
+                    <!-- Case A: No Active Trip -> Show Bus and Route Selection -->
+                    <div th:if="${active_trip == null}">
+                        <div class="card-header-styled">
+                            <div class="header-icon"><i class="fa-solid fa-route"></i></div>
+                            <h3 data-i18n="start_new_journey">Start School / PU Journey</h3>
+                        </div>
+                        <div class="card-body">
+                            <p class="section-desc" data-i18n="start_journey_desc">
+                                Select the assigned School or PU College bus and route for your scheduled shift.
+                            </p>
+
+                            <form id="startTripForm" onsubmit="handleStartTrip(event)">
+                                <div class="form-group mb-3">
+                                    <label for="selectBus" class="font-semibold">
+                                        <i class="fa-solid fa-bus"></i> <span data-i18n="select_bus_fleet">Select Bus Fleet *</span>
+                                    </label>
+                                    <select id="selectBus" class="form-control form-control-lg" required>
+                                        <option value="" data-i18n="choose_bus_placeholder">-- Choose Bus --</option>
+                                        <option th:each="b : ${buses}" th:value="${b.id}" th:text="${b.busNumber + ' [' + #strings.toUpperCase(b.category) + ' - ' + b.busName + ']'}">
+                                            KA-14-SCH-201
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group mb-3">
+                                    <label for="selectRoute" class="font-semibold">
+                                        <i class="fa-solid fa-map-location-dot"></i> <span data-i18n="select_route">Select Route *</span>
+                                    </label>
+                                    <select id="selectRoute" class="form-control form-control-lg" required>
+                                        <option value="" data-i18n="choose_route_placeholder">-- Choose Route --</option>
+                                        <option th:each="r : ${routes}" th:value="${r.id}" th:text="${r.routeName + ' (' + #strings.toUpperCase(r.category) + ')'}">
+                                            School Route 1
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group mb-4">
+                                    <label for="tripNotes">
+                                        <i class="fa-regular fa-note-sticky"></i> <span data-i18n="journey_remarks">Journey Shift / Remarks</span>
+                                    </label>
+                                    <input type="text" id="tripNotes" class="form-control form-control-lg" placeholder="e.g. Morning Student Pickup / Evening Drop" data-i18n-placeholder="journey_remarks_placeholder">
+                                </div>
+
+                                <div class="gps-notice-box">
+                                    <i class="fa-solid fa-satellite"></i>
+                                    <div>
+                                        <strong data-i18n="gps_notice_title">GPS Tracking Notice:</strong>
+                                        <span data-i18n="gps_notice_detail">Starting this trip will prompt your phone for location access. Ensure device GPS is ON.</span>
+                                    </div>
+                                </div>
+
+                                <button type="submit" id="btnStartTrip" class="btn btn-success btn-block btn-lg btn-start-trip-driver mt-3">
+                                    <i class="fa-solid fa-play"></i> <span data-i18n="btn_start_trip">Start Trip &amp; Begin GPS Broadcasting</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Case B: Active Trip Running -> Show Ongoing Trip Stats & Stop Button -->
+                    <div th:if="${active_trip != null}">
+                        <div class="card-header-styled bg-active">
+                            <div class="header-icon"><i class="fa-solid fa-satellite-dish"></i></div>
+                            <h3 data-i18n="active_trip_controller">Active Trip Controller</h3>
+                            <span class="badge badge-success" data-i18n="live_broadcasting">Live Broadcasting</span>
+                        </div>
+                        <div class="card-body">
+                            <!-- Category Badge -->
+                            <div style="margin-bottom: 1rem; text-align: center;">
+                                <span class="badge" style="background: #059669; color: white; padding: 0.35rem 1rem; font-size: 0.9rem; font-weight: 700; border-radius: 9999px;">
+                                    <i class="fa-solid fa-bus"></i> <span th:text="${bus_category_label}">School Bus</span>
+                                </span>
+                            </div>
+
+                            <div class="active-trip-summary">
+                                <div class="summary-item">
+                                    <span class="summary-label" data-i18n="assigned_bus">Assigned Bus</span>
+                                    <span class="summary-val font-bold text-primary" th:text="${active_trip.busNumber}">KA-14-SCH-201</span>
+                                    <small class="text-muted" th:text="${active_trip.busName}">PES School Bus</small>
+                                </div>
+                                <div class="summary-item">
+                                    <span class="summary-label" data-i18n="route">Route</span>
+                                    <span class="summary-val font-semibold" th:text="${active_trip.routeName}">School Route 1</span>
+                                    <small class="text-muted" th:text="${active_trip.source + ' -> ' + active_trip.destination}">Source -> Dest</small>
+                                </div>
+                                <div class="summary-item">
+                                    <span class="summary-label" data-i18n="started_at">Started At</span>
+                                    <span class="summary-val font-mono" th:text="${active_trip.startTime}">Timestamp</span>
+                                </div>
+                            </div>
+
+                            <div class="divider"></div>
+
+                            <!-- Stop Trip Action -->
+                            <button type="button" class="btn btn-danger btn-block btn-lg btn-stop-trip-driver"
+                                    th:data-trip-id="${active_trip.id}"
+                                    onclick="handleStopTrip(this.getAttribute('data-trip-id'))">
+                                <i class="fa-solid fa-stop"></i> <span data-i18n="btn_stop_trip">Stop &amp; Complete Trip</span>
+                            </button>
+                            <p class="text-center text-muted small mt-2" data-i18n="stop_trip_hint">
+                                Clicking this will conclude GPS broadcasting and mark the bus as available for other drivers.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Column 2: GPS Telemetry & Smartphone Diagnostic Monitor -->
+                <div class="driver-card">
+                    <div class="card-header-styled">
+                        <div class="header-icon"><i class="fa-solid fa-location-crosshairs"></i></div>
+                        <h3 data-i18n="gps_telemetry_monitor">GPS Telemetry Monitor</h3>
+                        <span id="gpsConnectionStatus" class="badge badge-secondary" data-i18n="disp_status_idle">Idle</span>
+                    </div>
+                    <div class="card-body">
+
+                        <!-- Real-Time Telemetry Counters -->
+                        <div class="telemetry-grid">
+                            <div class="telemetry-metric">
+                                <span class="metric-title"><i class="fa-solid fa-arrows-up-down"></i> <span data-i18n="latitude">Latitude</span></span>
+                                <span class="metric-number font-mono" id="dispGpsLat">--.------</span>
+                            </div>
+                            <div class="telemetry-metric">
+                                <span class="metric-title"><i class="fa-solid fa-arrows-left-right"></i> <span data-i18n="longitude">Longitude</span></span>
+                                <span class="metric-number font-mono" id="dispGpsLon">--.------</span>
+                            </div>
+                            <div class="telemetry-metric">
+                                <span class="metric-title"><i class="fa-solid fa-gauge"></i> <span data-i18n="speed">Speed</span></span>
+                                <span class="metric-number" id="dispGpsSpeed">0.0 <small>km/h</small></span>
+                            </div>
+                            <div class="telemetry-metric">
+                                <span class="metric-title"><i class="fa-solid fa-bullseye"></i> <span data-i18n="accuracy">Accuracy</span></span>
+                                <span class="metric-number" id="dispGpsAccuracy">&plusmn; -- <small>m</small></span>
+                            </div>
+                        </div>
+
+                        <div id="spuDriverAddressCard" class="p-3 mt-3 rounded-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                            <div class="small fw-bold text-muted mb-1"><i class="fa-solid fa-location-dot text-danger me-1"></i> Current Location</div>
+                            <div id="dispSpuDriverShortLoc" class="fw-bold" style="color: #0f172a; font-size: 0.95rem;">Waiting for GPS location...</div>
+                            <div id="dispSpuDriverFullAddr" class="small text-muted mt-1" style="line-height: 1.35;">Full street, area &amp; city will appear here once GPS locks.</div>
+                        </div>
+
+                        <!-- Broadcasting Status Indicator -->
+                        <div class="telemetry-status-box mt-4">
+                            <div class="status-indicator-dot" id="statusDot"></div>
+                            <div class="status-indicator-text">
+                                <strong id="telemetryStatusTitle" data-i18n="telemetry_title_idle">Transmitter Standby</strong>
+                                <p id="telemetryStatusSub" class="text-muted small mb-0" data-i18n="telemetry_sub_idle">Start a trip above to broadcast live coordinates to parents and administrators.</p>
+                            </div>
+                        </div>
+
+                        <!-- Update Frequency & Last Packet Timer -->
+                        <div class="d-flex justify-content-between align-items-center text-muted small mt-3 pt-3 border-top">
+                            <span><i class="fa-solid fa-satellite-dish"></i> <span data-i18n="packets_sent">Packets Sent: </span><strong id="sentCount" class="font-mono">0</strong></span>
+                            <span><i class="fa-regular fa-clock"></i> <span data-i18n="last_ping">Last Ping: </span><span id="lastPingTime" class="font-mono">Never</span></span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Trip History Section -->
+            <div class="driver-card mt-4">
+                <div class="card-header-styled">
+                    <div class="header-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                    <h3 data-i18n="recent_completed_trips">Recent Completed Shifts</h3>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="col_trip_id">Trip ID</th>
+                                    <th data-i18n="col_bus">Bus</th>
+                                    <th data-i18n="col_route">Route</th>
+                                    <th data-i18n="col_started">Started</th>
+                                    <th data-i18n="col_ended">Ended</th>
+                                    <th data-i18n="col_status">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${#lists.isEmpty(recent_trips)}">
+                                    <td colspan="6" class="text-center text-muted py-4" data-i18n="no_trips_recorded">No previous trips recorded for your driver account.</td>
+                                </tr>
+                                <tr th:each="t : ${recent_trips}">
+                                    <td class="font-mono font-bold" th:text="'#' + ${t.id}">#1</td>
+                                    <td>
+                                        <strong th:text="${t.busNumber}">KA-14-SCH-201</strong><br>
+                                        <small class="text-muted" th:text="${t.busName}">School Bus</small>
+                                    </td>
+                                    <td>
+                                        <span th:text="${t.routeName}">Route Name</span>
+                                    </td>
+                                    <td class="font-mono text-sm" th:text="${t.startTime}">Timestamp</td>
+                                    <td class="font-mono text-sm" th:text="${t.endTime ?: 'Ongoing'}">Timestamp</td>
+                                    <td>
+                                        <span th:if="${t.status == 'completed'}" class="badge badge-secondary" data-i18n="status_completed">Completed</span>
+                                        <span th:if="${t.status == 'active'}" class="badge badge-success" data-i18n="status_active">Active</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Bilingual Driver i18n & Location Broadcasting Script -->
+    <script src="/js/location_label.js?v=60"></script>
+    <script src="/js/driver_i18n.js"></script>
+
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        const CURRENT_ACTIVE_TRIP = /*[[${active_trip != null ? active_trip.id : null}]]*/ null;
+        const CURRENT_ACTIVE_BUS = /*[[${active_trip != null ? active_trip.busId : null}]]*/ null;
+        /*]]>*/
+
+        let watchPositionId = null;
+        let packetCounter = 0;
+
+        function handleStartTrip(event) {
+            event.preventDefault();
+            const busId = document.getElementById('selectBus').value;
+            const routeId = document.getElementById('selectRoute').value;
+            const notes = document.getElementById('tripNotes').value;
+
+            if (!busId || !routeId) {
+                alert(getDriverTranslation('alert_select_bus_route'));
+                return;
+            }
+
+            const btn = document.getElementById('btnStartTrip');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${getDriverTranslation('starting_trip')}`;
+
+            fetch('/driver/start-trip', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ bus_id: busId, route_id: routeId, notes: notes })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.reload();
+                } else {
+                    alert(getDriverTranslation('failed_start_trip') + (data.error || 'Unknown error'));
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fa-solid fa-play"></i> ${getDriverTranslation('btn_start_trip')}`;
+                }
+            })
+            .catch(err => {
+                alert(getDriverTranslation('network_error') + err.message);
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-play"></i> ${getDriverTranslation('btn_start_trip')}`;
+            });
+        }
+
+        function handleStopTrip(tripId) {
+            if (!confirm(getDriverTranslation('confirm_stop_trip'))) {
+                return;
+            }
+
+            fetch('/driver/stop-trip', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ trip_id: tripId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const connBadge = document.getElementById('gpsConnectionStatus');
+                    if (connBadge) {
+                        connBadge.className = 'badge badge-secondary';
+                        connBadge.innerText = 'Trip Completed / ಪ್ರವಾಸ ಪೂರ್ಣಗೊಂಡಿದೆ';
+                    }
+                    if (watchPositionId !== null) {
+                        navigator.geolocation.clearWatch(watchPositionId);
+                        watchPositionId = null;
+                    }
+                    setTimeout(() => window.location.reload(), 600);
+                } else {
+                    alert(getDriverTranslation('failed_stop_trip') + (data.error || 'Unknown error'));
+                }
+            })
+            .catch(err => alert(getDriverTranslation('network_error') + err.message));
+        }
+
+        function startGpsBroadcasting() {
+            if (!navigator.geolocation) {
+                alert(getDriverTranslation('gps_not_supported'));
+                return;
+            }
+
+            const statusDot = document.getElementById('statusDot');
+            const connBadge = document.getElementById('gpsConnectionStatus');
+            const titleEl = document.getElementById('telemetryStatusTitle');
+            const subEl = document.getElementById('telemetryStatusSub');
+
+            if (connBadge) {
+                connBadge.className = 'badge badge-success';
+                connBadge.innerText = getDriverTranslation('disp_status_broadcasting');
+            }
+            if (statusDot) statusDot.className = 'status-indicator-dot dot-active';
+            if (titleEl) titleEl.innerText = getDriverTranslation('telemetry_title_broadcasting');
+            if (subEl) subEl.innerText = getDriverTranslation('telemetry_sub_broadcasting');
+
+            watchPositionId = navigator.geolocation.watchPosition(
+                position => {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    const speed = position.coords.speed ? (position.coords.speed * 3.6).toFixed(1) : 0.0;
+                    const accuracy = position.coords.accuracy ? Math.round(position.coords.accuracy) : 0;
+                    const heading = position.coords.heading || 0.0;
+
+                    document.getElementById('dispGpsLat').innerText = lat.toFixed(6);
+                    document.getElementById('dispGpsLon').innerText = lon.toFixed(6);
+                    document.getElementById('dispGpsSpeed').innerHTML = `${speed} <small>km/h</small>`;
+                    document.getElementById('dispGpsAccuracy').innerHTML = `&plusmn; ${accuracy} <small>m</small>`;
+                    if (window.LocationLabelResolver) {
+                        const card = document.getElementById('spuDriverAddressCard');
+                        const key = window.LocationLabelResolver.makeKey(lat, lon);
+                        const cached = window.LocationLabelResolver.getCached(lat, lon);
+                        const applySpuAddr = (geo) => {
+                            const sEl = document.getElementById('dispSpuDriverShortLoc');
+                            const fEl = document.getElementById('dispSpuDriverFullAddr');
+                            if (sEl && geo) sEl.innerText = geo.short_name || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+                            if (fEl && geo) fEl.innerText = geo.full_address || `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+                        };
+                        if (cached) {
+                            applySpuAddr(cached);
+                        } else if (card && card.dataset.locKey !== key) {
+                            card.dataset.locKey = key || '';
+                            window.LocationLabelResolver.resolve(lat, lon).then((geo) => {
+                                if (card.dataset.locKey === key) applySpuAddr(geo);
+                            });
+                        }
+                    }
+
+                    fetch('/driver/update-location', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            trip_id: CURRENT_ACTIVE_TRIP,
+                            bus_id: CURRENT_ACTIVE_BUS,
+                            latitude: lat,
+                            longitude: lon,
+                            speed: speed,
+                            heading: heading
+                        })
+                    })
+                    .then(r => r.json())
+                    .then(resp => {
+                        if (resp.success) {
+                            packetCounter++;
+                            document.getElementById('sentCount').innerText = packetCounter;
+                            document.getElementById('lastPingTime').innerText = new Date().toLocaleTimeString();
+                            if (connBadge) {
+                                connBadge.className = 'badge badge-success';
+                                connBadge.innerText = 'Live / ಲೈವ್';
+                            }
+                        }
+                    })
+                    .catch(e => {
+                        console.warn('Telemetry update failed:', e);
+                        if (connBadge) {
+                            connBadge.className = 'badge badge-warning';
+                            connBadge.innerText = 'Network Error / ನೆಟ್‌ವರ್ಕ್ ದೋಷ';
+                        }
+                    });
+                },
+                error => {
+                    console.error('GPS error:', error);
+                    let statusMsg = 'GPS Error';
+                    if (error.code === 1) {
+                        statusMsg = 'Permission Denied / ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ';
+                    } else if (error.code === 2) {
+                        statusMsg = 'Location Unavailable / ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ';
+                    } else if (error.code === 3) {
+                        statusMsg = 'Location Outdated / ಸ್ಥಳ ನವೀಕರಣ ವಿಳಂಬ';
+                    }
+                    if (connBadge) {
+                        connBadge.className = 'badge badge-danger';
+                        connBadge.innerText = statusMsg;
+                    }
+                    if (titleEl) titleEl.innerText = statusMsg;
+                    if (subEl) subEl.innerText = 'Please check smartphone GPS and location permissions.';
+                },
+                { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+            );
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initDriverLanguage();
+
+            if (CURRENT_ACTIVE_TRIP !== null) {
+                startGpsBroadcasting();
+            }
+        });
+    </script>
+
+    <footer th:replace="~{base :: footer}"></footer>
+
+</body>
+</html>

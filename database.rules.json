@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "busLocations": {
+      "$busId": {
+        ".read": true,
+        ".write": "auth != null && (auth.token.busId == $busId || auth.token.role == 'driver')",
+        ".validate": "newData.hasChildren(['latitude', 'longitude', 'busId', 'tripId', 'updatedAtMs']) && newData.child('latitude').isNumber() && newData.child('latitude').val() >= -90 && newData.child('latitude').val() <= 90 && newData.child('longitude').isNumber() && newData.child('longitude').val() >= -180 && newData.child('longitude').val() <= 180"
+      }
+    }
+  }
+}

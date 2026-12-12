@@ -1,0 +1,21 @@
+TRANSITX GPS FIXES - 2026-12-08
+
+Changes made
+1. Driver phone GPS no longer falls back to a low-accuracy Wi-Fi/network position and broadcasts it as the bus location.
+2. Driver GPS accepts only fresh fixes with reported horizontal accuracy <= 100 metres. Poor/unknown accuracy is shown as a warning and is not sent.
+3. High-accuracy GPS retries use maximumAge=0. Fixes older than 30 seconds or future-dated phone fixes are rejected.
+4. Backend /driver/update-location rejects fixes with accuracy > 150 metres and stale/future timestamps.
+5. live_telemetry_runner.py is disabled by default because it inserts simulated route points into bus_locations. Enable it only for a dedicated simulation test by setting TRANSITX_ENABLE_SIMULATED_GPS=true.
+6. Driver and student JavaScript cache versions were incremented so browsers request the updated scripts.
+
+Mobile test checklist
+- Deploy/run the updated project and open the driver page using HTTPS (or localhost during local development).
+- On Android: Settings > Location > Location services: enable location; App permissions > Chrome > Allow while using; enable Precise location.
+- In Chrome, open the site's lock/tune icon > Permissions > Location > Allow. Reload the page.
+- Test outdoors or beside an unobstructed window. Wait for displayed accuracy to become <= 100 m before starting/continuing a broadcast.
+- Start a trip and confirm Points Sent increases. In Network tools, POST /driver/update-location should return HTTP 200.
+- On student dashboard, select the same bus. GET /api/buses/{busId}/location should return location_available=true; the SSE stream should receive bus-location events.
+- Do not run live_telemetry_runner.py during real GPS testing. It is now disabled unless explicitly enabled through the environment variable.
+
+Important limitation
+The code can reject inaccurate phone fixes, but it cannot make a phone's GPS hardware more accurate. If the phone reports poor accuracy, test outdoors and verify Android/Chrome precise-location permissions. Maven packaging could not be completed in this environment because the Maven wrapper download was unavailable; Java compilation should be run in the user's development environment.

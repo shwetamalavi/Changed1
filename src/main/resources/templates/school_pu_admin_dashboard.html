@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{base :: htmlhead('School & PU Admin Dashboard - TRANSITX')}">
+</head>
+<body class="admin-dashboard-page" style="background: #f8fafc; font-family: 'Inter', sans-serif;">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+    <nav th:replace="~{base :: navbar}"></nav>
+    <div th:replace="~{base :: alerts}"></div>
+
+    <main class="main-content p-0" style="min-height: calc(100vh - 120px);">
+        <div class="admin-layout-wrapper" style="display: flex; min-height: calc(100vh - 120px);">
+
+            <!-- ==================================================== -->
+            <!-- School & PU Admin Sidebar Navigation -->
+            <!-- ==================================================== -->
+            <aside class="admin-sidebar" style="width: 260px; background: #0f172a; color: #f8fafc; flex-shrink: 0; padding: 1.5rem 1rem; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid #1e293b;">
+                        <div style="width: 42px; height: 42px; border-radius: 10px; background: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: white;">
+                            <i class="fa-solid fa-school"></i>
+                        </div>
+                        <div>
+                            <h3 style="font-size: 1.05rem; font-weight: 700; margin: 0; color: #ffffff;">School &amp; PU Admin</h3>
+                            <span style="font-size: 0.75rem; color: #10b981; font-weight: 600;">TRANSITX Portal</span>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                        <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; padding: 0 0.5rem 0.25rem 0.5rem;">Live Fleet</div>
+                        <button type="button" class="sidebar-nav-btn active" data-tab="live-map" onclick="switchAdminTab('live-map', this)" style="display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: #059669; color: white; cursor: pointer; text-align: left; font-weight: 600;">
+                            <i class="fa-solid fa-map-location-dot"></i> Live Map Monitor
+                        </button>
+
+                        <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; padding: 0.75rem 0.5rem 0.25rem 0.5rem;">Fleet &amp; Users</div>
+                        <button type="button" class="sidebar-nav-btn" data-tab="buses" onclick="switchAdminTab('buses', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
+                            <span><i class="fa-solid fa-bus" style="margin-right: 0.65rem;"></i> Buses &amp; Fleet</span>
+                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(buses)}">0</span>
+                        </button>
+                        <button type="button" class="sidebar-nav-btn" data-tab="drivers" onclick="switchAdminTab('drivers', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
+                            <span><i class="fa-solid fa-id-card" style="margin-right: 0.65rem;"></i> Drivers</span>
+                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(drivers)}">0</span>
+                        </button>
+                        <button type="button" class="sidebar-nav-btn" data-tab="students" onclick="switchAdminTab('students', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
+                            <span><i class="fa-solid fa-user-graduate" style="margin-right: 0.65rem;"></i> Students (School &amp; PU)</span>
+                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(students)}">0</span>
+                        </button>
+                        <button type="button" class="sidebar-nav-btn" data-tab="parents" onclick="switchAdminTab('parents', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
+                            <span><i class="fa-solid fa-children" style="margin-right: 0.65rem;"></i> Parents &amp; Child Map</span>
+                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(parents)}">0</span>
+                        </button>
+                        <button type="button" class="sidebar-nav-btn" data-tab="routes" onclick="switchAdminTab('routes', this)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
+                            <span><i class="fa-solid fa-route" style="margin-right: 0.65rem;"></i> Routes &amp; Stops</span>
+                            <span style="background: #1e293b; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;" th:text="${#lists.size(routes)}">0</span>
+                        </button>
+                        <button type="button" class="sidebar-nav-btn" data-tab="history" onclick="switchAdminTab('history', this)" style="display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: none; background: transparent; color: #94a3b8; cursor: pointer; text-align: left; font-weight: 500;">
+                            <i class="fa-solid fa-clock-rotate-left"></i> Trip Logs &amp; History
+                        </button>
+                    </div>
+                </div>
+
+                <div style="border-top: 1px solid #1e293b; padding-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <a href="/school-pu" style="color: #94a3b8; text-decoration: none; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fa-solid fa-arrow-left"></i> School &amp; PU Hub
+                    </a>
+                    <a href="/admin/dashboard" style="color: #38bdf8; text-decoration: none; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fa-solid fa-building-columns"></i> College Bus Admin
+                    </a>
+                    <a href="/logout" style="color: #f87171; text-decoration: none; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem;">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out
+                    </a>
+                </div>
+            </aside>
+
+            <!-- ==================================================== -->
+            <!-- School & PU Admin Main Viewport -->
+            <!-- ==================================================== -->
+            <div class="admin-main-viewport" style="flex: 1; padding: 1.5rem 2rem; overflow-y: auto;">
+
+                <!-- Top Overview KPI Cards -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+                    
+                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                            <div>
+                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">School &amp; PU Buses</span>
+                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0.25rem 0;" th:text="${stats.total_buses}">0</h3>
+                                <span style="font-size: 0.75rem; color: #059669; font-weight: 600;">Active Fleet</span>
+                            </div>
+                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                                <i class="fa-solid fa-bus"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                            <div>
+                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">Total Drivers</span>
+                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0.25rem 0;" th:text="${stats.total_drivers}">0</h3>
+                                <span style="font-size: 0.75rem; color: #0284c7; font-weight: 600;">Licensed Drivers</span>
+                            </div>
+                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #f0f9ff; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                                <i class="fa-solid fa-id-card"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                            <div>
+                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">School &amp; PU Students</span>
+                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0.25rem 0;" th:text="${stats.total_students}">0</h3>
+                                <span style="font-size: 0.75rem; color: #7c3aed; font-weight: 600;">Registered Commuters</span>
+                            </div>
+                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #f5f3ff; color: #7c3aed; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                                <i class="fa-solid fa-user-graduate"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                            <div>
+                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">Total Parents</span>
+                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0.25rem 0;" th:text="${stats.total_parents}">0</h3>
+                                <span style="font-size: 0.75rem; color: #d97706; font-weight: 600;">Linked Accounts</span>
+                            </div>
+                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #fffbeb; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                                <i class="fa-solid fa-children"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: white; border-radius: 12px; padding: 1.25rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                            <div>
+                                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">Active Trips</span>
+                                <h3 style="font-size: 1.75rem; font-weight: 800; color: #059669; margin: 0.25rem 0;" th:text="${stats.active_trips}">0</h3>
+                                <span style="font-size: 0.75rem; color: #059669; font-weight: 600;">Broadcasting GPS</span>
+                            </div>
+                            <div style="width: 40px; height: 40px; border-radius: 8px; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                                <i class="fa-solid fa-satellite-dish"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- ==================================================== -->
+                <!-- TAB 1: LIVE BUS MAP MONITOR -->
+                <!-- ==================================================== -->
+                <div id="tab-live-map" class="admin-tab-pane">
+                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+                            <div>
+                                <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0;">
+                                    <i class="fa-solid fa-map-location-dot" style="color: #059669;"></i> Real-Time School &amp; PU Fleet Tracker
+                                </h3>
+                                <p style="margin: 0; color: #64748b; font-size: 0.85rem;">Live GPS telemetry from drivers on OpenStreetMap (Auto-refreshes every 4 seconds)</p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                <span id="mapLiveBadge" style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 0.35rem 0.75rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600;">
+                                    <i class="fa-solid fa-circle" style="font-size: 0.6rem; color: #10b981; animation: pulse 1.5s infinite;"></i> Live Connected
+                                </span>
+                                <button type="button" onclick="refreshFleetLocations()" style="background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.4rem 0.85rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">
+                                    <i class="fa-solid fa-arrows-rotate"></i> Refresh Now
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Leaflet Map Container -->
+                        <div id="adminFleetMap" style="height: 520px; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; z-index: 1;"></div>
+                    </div>
+                </div>
+
+                <!-- ==================================================== -->
+                <!-- TAB 2: MANAGE BUSES -->
+                <!-- ==================================================== -->
+                <div id="tab-buses" class="admin-tab-pane" style="display: none;">
+                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
+                            <div>
+                                <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0;">School &amp; PU Fleet Management</h3>
+                                <p style="margin: 0; color: #64748b; font-size: 0.85rem;">Organize vehicles categorized by School or PU College.</p>
+                            </div>
+                            <button type="button" onclick="document.getElementById('addBusModal').style.display='flex'" style="background: #059669; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                                <i class="fa-solid fa-plus"></i> Add New Bus
+                            </button>
+                        </div>
+
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                                <thead>
+                                    <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left; color: #475569;">
+                                        <th style="padding: 0.75rem;">Bus Number</th>
+                                        <th style="padding: 0.75rem;">Bus Name</th>
+                                        <th style="padding: 0.75rem;">Category</th>
+                                        <th style="padding: 0.75rem;">Capacity</th>
+                                        <th style="padding: 0.75rem;">Trip Status</th>
+                                        <th style="padding: 0.75rem; text-align: right;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="bus : ${buses}" style="border-bottom: 1px solid #f1f5f9;">
+                                        <td style="padding: 0.75rem; font-weight: 700; color: #0f172a;" th:text="${bus.busNumber}">KA-14-SCH-201</td>
+                                        <td style="padding: 0.75rem;" th:text="${bus.busName}">School Bus 01</td>
+                                        <td style="padding: 0.75rem;">
+                                            <span th:if="${bus.category == 'school'}" style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">
+                                                <i class="fa-solid fa-school"></i> School
+                                            </span>
+                                            <span th:if="${bus.category == 'pu'}" style="background: #eff6ff; color: #1d4ed8; padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">
+                                                <i class="fa-solid fa-graduation-cap"></i> PU College
+                                            </span>
+                                        </td>
+                                        <td style="padding: 0.75rem;" th:text="${bus.capacity} + ' Seats'">40 Seats</td>
+                                        <td style="padding: 0.75rem;">
+                                            <span th:if="${bus.activeTripId != null}" style="background: #dcfce7; color: #15803d; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">ON TRIP</span>
+                                            <span th:if="${bus.activeTripId == null}" style="background: #f1f5f9; color: #64748b; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem;">IDLE</span>
+                                        </td>
+                                        <td style="padding: 0.75rem; text-align: right;">
+                                            <form method="POST" th:action="@{'/school-pu/admin/bus/delete/' + ${bus.id}}" style="display: inline;" onsubmit="return confirm('Remove this bus from fleet?');">
+                                                <button type="submit" style="background: transparent; border: none; color: #ef4444; cursor: pointer;" title="Delete">
+                                                    <i class="fa-solid fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================================================== -->
+                <!-- TAB 3: MANAGE DRIVERS -->
+                <!-- ==================================================== -->
+                <div id="tab-drivers" class="admin-tab-pane" style="display: none;">
+                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                            <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0;">Registered Drivers</h3>
+                            <button type="button" onclick="document.getElementById('addDriverModal').style.display='flex'" style="background: #0284c7; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                                <i class="fa-solid fa-user-plus"></i> Register Driver
+                            </button>
+                        </div>
+
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                                <thead>
+                                    <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left; color: #475569;">
+                                        <th style="padding: 0.75rem;">Name</th>
+                                        <th style="padding: 0.75rem;">Phone (+91)</th>
+                                        <th style="padding: 0.75rem;">License No</th>
+                                        <th style="padding: 0.75rem;">Experience</th>
+                                        <th style="padding: 0.75rem;">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="drv : ${drivers}" style="border-bottom: 1px solid #f1f5f9;">
+                                        <td style="padding: 0.75rem; font-weight: 600;" th:text="${drv.fullName}">Raghavendra</td>
+                                        <td style="padding: 0.75rem;" th:text="${drv.phone != null and !#strings.isEmpty(drv.phone) ? (#strings.startsWith(drv.phone, '+') ? drv.phone : '+91 ' + drv.phone) : '--'}">+91 9845123401</td>
+                                        <td style="padding: 0.75rem;" th:text="${drv.licenseNumber}">DL-KA-14-123</td>
+                                        <td style="padding: 0.75rem;" th:text="${drv.experienceYears} + ' Years'">8 Years</td>
+                                        <td style="padding: 0.75rem;">
+                                            <span style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600;" th:text="${drv.status}">available</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================================================== -->
+                <!-- TAB 4: MANAGE STUDENTS -->
+                <!-- ==================================================== -->
+                <div id="tab-students" class="admin-tab-pane" style="display: none;">
+                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                            <div>
+                                <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0;">School &amp; PU Students Directory</h3>
+                                <p style="margin: 0; color: #64748b; font-size: 0.85rem;">Categorize students as School or PU College.</p>
+                            </div>
+                            <button type="button" onclick="document.getElementById('addStudentModal').style.display='flex'" style="background: #7c3aed; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                                <i class="fa-solid fa-plus"></i> Register Student
+                            </button>
+                        </div>
+
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                                <thead>
+                                    <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left; color: #475569;">
+                                        <th style="padding: 0.75rem;">Roll Number</th>
+                                        <th style="padding: 0.75rem;">Student Name</th>
+                                        <th style="padding: 0.75rem;">Category</th>
+                                        <th style="padding: 0.75rem;">Class / Grade</th>
+                                        <th style="padding: 0.75rem;">Section</th>
+                                        <th style="padding: 0.75rem;">Phone</th>
+                                        <th style="padding: 0.75rem; text-align: right;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="st : ${students}" style="border-bottom: 1px solid #f1f5f9;">
+                                        <td style="padding: 0.75rem; font-weight: 700; color: #0f172a;" th:text="${st.rollNumber}">SCH-2026-05A</td>
+                                        <td style="padding: 0.75rem; font-weight: 600;" th:text="${st.fullName}">Aarav Sharma</td>
+                                        <td style="padding: 0.75rem;">
+                                            <span th:if="${st.category == 'school'}" style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">
+                                                🏫 School
+                                            </span>
+                                            <span th:if="${st.category == 'pu'}" style="background: #eff6ff; color: #1d4ed8; padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">
+                                                🎓 PU College
+                                            </span>
+                                        </td>
+                                        <td style="padding: 0.75rem;" th:text="${st.gradeOrClass ?: '-'}">5th Standard</td>
+                                        <td style="padding: 0.75rem;" th:text="${st.section ?: '-'}">A</td>
+                                        <td style="padding: 0.75rem;" th:text="${st.phone}">9845112233</td>
+                                        <td style="padding: 0.75rem; text-align: right;">
+                                            <form method="POST" th:action="@{'/school-pu/admin/student/delete/' + ${st.id}}" style="display: inline;" onsubmit="return confirm('Remove this student?');">
+                                                <button type="submit" style="background: transparent; border: none; color: #ef4444; cursor: pointer;" title="Delete">
+                                                    <i class="fa-solid fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================================================== -->
+                <!-- TAB 5: MANAGE PARENTS & CHILD LINKING -->
+                <!-- ==================================================== -->
+                <div id="tab-parents" class="admin-tab-pane" style="display: none;">
+                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 1.5rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                            <div>
+                                <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0;">Parent Accounts &amp; Child Pairing</h3>
+                                <p style="margin: 0; color: #64748b; font-size: 0.85rem;">Connect each parent account to their child and assign dedicated bus, route, and stop timings.</p>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <button type="button" onclick="document.getElementById('addParentModal').style.display='flex'" style="background: #047857; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                                    <i class="fa-solid fa-user-plus"></i> Register Parent
+                                </button>
+                                <button type="button" onclick="document.getElementById('linkChildModal').style.display='flex'" style="background: #0284c7; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                                    <i class="fa-solid fa-link"></i> Link Child to Parent
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Parents List with Linked Children Cards -->
+                        <div style="display: flex; flex-direction: column; gap: 1rem;">
+                            <div th:each="p : ${parents}" style="background: #f8fafc; border-radius: 10px; border: 1px solid #cbd5e1; padding: 1.25rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                        <div style="width: 38px; height: 38px; border-radius: 50%; background: #059669; color: white; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                                            <span th:text="${#strings.substring(p.fullName, 0, 1)}">P</span>
+                                        </div>
+                                        <div>
+                                            <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #0f172a;" th:text="${p.fullName}">Sunil Sharma</h4>
+                                            <span style="font-size: 0.8rem; color: #64748b;">
+                                                <i class="fa-solid fa-phone"></i> <span th:text="${p.phone}">9845112233</span> &bull; 
+                                                <i class="fa-solid fa-envelope"></i> <span th:text="${p.email}">parent@email.com</span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <form method="POST" th:action="@{'/school-pu/admin/parent/delete/' + ${p.id}}" style="display: inline;" onsubmit="return confirm('Delete parent account?');">
+                                            <button type="submit" style="background: transparent; border: none; color: #ef4444; cursor: pointer;" title="Delete Parent">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <!-- Linked Children -->
+                                <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #e2e8f0;">
+                                    <span style="font-size: 0.78rem; font-weight: 700; color: #475569; text-transform: uppercase;">Linked Child / Children:</span>
+                                    <div th:if="${#lists.isEmpty(p.children)}" style="font-size: 0.85rem; color: #94a3b8; margin-top: 0.35rem;">
+                                        No child linked yet. Click 'Link Child to Parent' to connect a student record.
+                                    </div>
+                                    <div th:unless="${#lists.isEmpty(p.children)}" style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem;">
+                                        <div th:each="c : ${p.children}" style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                                            <div>
+                                                <strong style="color: #0f172a;" th:text="${c.studentName}">Aarav Sharma</strong>
+                                                <span th:if="${c.studentCategory == 'school'}" style="background: #ecfdf5; color: #047857; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin-left: 0.5rem;">🏫 School</span>
+                                                <span th:if="${c.studentCategory == 'pu'}" style="background: #eff6ff; color: #1d4ed8; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin-left: 0.5rem;">🎓 PU College</span>
+                                                <span style="font-size: 0.8rem; color: #64748b; margin-left: 0.5rem;" th:text="'(' + ${c.studentRollNumber} + ' - ' + ${c.studentGrade} + ')'">(SCH-05A)</span>
+                                                <div style="font-size: 0.8rem; color: #334155; margin-top: 0.25rem;">
+                                                    <i class="fa-solid fa-bus"></i> Bus: <strong th:text="${c.busNumber}">KA-14-SCH-201</strong> &bull;
+                                                    <i class="fa-solid fa-route"></i> Route: <span th:text="${c.routeName}">School Route 1</span> &bull;
+                                                    <i class="fa-solid fa-clock"></i> Pickup: <span th:text="${c.pickupTime}">07:45 AM</span> &bull;
+                                                    <i class="fa-solid fa-clock"></i> Drop: <span th:text="${c.dropTime}">03:45 PM</span>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <form method="POST" th:action="@{'/school-pu/admin/parent/unlink-child/' + ${c.id}}" style="display: inline;" onsubmit="return confirm('Unlink this child from parent?');">
+                                                    <button type="submit" style="background: #fee2e2; color: #b91c1c; border: none; padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer;">
+                                                        Unlink Child
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- ==================================================== -->
+                <!-- TAB 6: MANAGE ROUTES & STOPS -->
+                <!-- ==================================================== -->
+                <div id="tab-routes" class="admin-tab-pane" style="display: none;">
+                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                            <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0;">School &amp; PU Routes &amp; Stops</h3>
+                            <button type="button" onclick="document.getElementById('addRouteModal').style.display='flex'" style="background: #059669; color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                                <i class="fa-solid fa-plus"></i> Create Route
+                            </button>
+                        </div>
+
+                        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                            <div th:each="r : ${routes}" style="background: #f8fafc; border-radius: 10px; border: 1px solid #cbd5e1; padding: 1.25rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                    <div>
+                                        <h4 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: #0f172a;" th:text="${r.routeName}">School Route 1</h4>
+                                        <span th:if="${r.category == 'school'}" style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">🏫 School Route</span>
+                                        <span th:if="${r.category == 'pu'}" style="background: #eff6ff; color: #1d4ed8; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">🎓 PU College Route</span>
+                                        <span style="font-size: 0.85rem; color: #64748b; margin-left: 0.5rem;" th:text="${r.totalDistanceKm} + ' km'">12 km</span>
+                                    </div>
+                                    <button type="button" th:onclick="'openAddStopModal(' + ${r.id} + ')'" style="background: #e2e8f0; border: none; padding: 0.35rem 0.75rem; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
+                                        <i class="fa-solid fa-plus"></i> Add Stop
+                                    </button>
+                                </div>
+
+                                <p style="font-size: 0.85rem; color: #475569; margin: 0 0 0.75rem 0;" th:text="${r.description}">Description</p>
+
+                                <!-- Stops along this route -->
+                                <div style="background: white; border-radius: 8px; border: 1px solid #e2e8f0; padding: 0.75rem;">
+                                    <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #64748b;">Ordered Stops:</span>
+                                    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem;">
+                                        <div th:each="st : ${r.stops}" style="background: #f1f5f9; padding: 0.3rem 0.6rem; border-radius: 6px; font-size: 0.8rem; display: flex; align-items: center; gap: 0.4rem;">
+                                            <span style="background: #059669; color: white; border-radius: 50%; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.65rem;" th:text="${st.stopOrder}">1</span>
+                                            <span th:text="${st.stopName}">Stop</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- ==================================================== -->
+                <!-- TAB 7: TRIP LOGS & HISTORY -->
+                <!-- ==================================================== -->
+                <div id="tab-history" class="admin-tab-pane" style="display: none;">
+                    <div style="background: white; border-radius: 14px; border: 1px solid #e2e8f0; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <h3 style="font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 1rem 0;">Trip History &amp; Driver Logs</h3>
+                        
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                                <thead>
+                                    <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left; color: #475569;">
+                                        <th style="padding: 0.75rem;">Trip ID</th>
+                                        <th style="padding: 0.75rem;">Bus</th>
+                                        <th style="padding: 0.75rem;">Driver</th>
+                                        <th style="padding: 0.75rem;">Route</th>
+                                        <th style="padding: 0.75rem;">Start Time</th>
+                                        <th style="padding: 0.75rem;">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="t : ${trip_history}" style="border-bottom: 1px solid #f1f5f9;">
+                                        <td style="padding: 0.75rem; font-weight: 700;" th:text="'#' + ${t.id}">#1</td>
+                                        <td style="padding: 0.75rem;" th:text="${t.busNumber}">Bus</td>
+                                        <td style="padding: 0.75rem;" th:text="${t.driverName}">Driver</td>
+                                        <td style="padding: 0.75rem;" th:text="${t.routeName}">Route</td>
+                                        <td style="padding: 0.75rem;" th:text="${t.startTime}">Time</td>
+                                        <td style="padding: 0.75rem;">
+                                            <span th:if="${t.status == 'active'}" style="background: #ecfdf5; color: #047857; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">ACTIVE</span>
+                                            <span th:if="${t.status != 'active'}" style="background: #f1f5f9; color: #64748b; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem;">COMPLETED</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <!-- ==================================================== -->
+    <!-- MODALS FOR ADDING RECORDS -->
+    <!-- ==================================================== -->
+
+    <!-- 1. Add Bus Modal -->
+    <div id="addBusModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+        <div style="background: white; border-radius: 16px; max-width: 480px; width: 100%; padding: 1.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Add School / PU Bus</h3>
+                <button type="button" onclick="document.getElementById('addBusModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+            <form method="POST" action="/school-pu/admin/bus/add">
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Bus Number</label>
+                    <input type="text" name="bus_number" required placeholder="e.g. KA-14-SCH-202" style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Bus Name / Description</label>
+                    <input type="text" name="bus_name" required placeholder="e.g. PES School Express 02" style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Category</label>
+                    <select name="category" required style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                        <option value="school">School Bus</option>
+                        <option value="pu">PU College Bus</option>
+                    </select>
+                </div>
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Seating Capacity</label>
+                    <input type="number" name="capacity" value="40" style="width: 100%; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                    <button type="button" onclick="document.getElementById('addBusModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
+                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #059669; color: white; font-weight: 600; cursor: pointer;">Save Bus</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Add Driver Modal -->
+    <div id="addDriverModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+        <div style="background: white; border-radius: 16px; max-width: 480px; width: 100%; padding: 1.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Register Driver</h3>
+                <button type="button" onclick="document.getElementById('addDriverModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+            <form method="POST" action="/school-pu/admin/driver/add">
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Full Name</label>
+                    <input type="text" name="full_name" required placeholder="e.g. Ramesh Patil" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Mobile Number (+91)</label>
+                    <div style="display: flex; align-items: center;">
+                        <span style="background: #f1f5f9; border: 1px solid #cbd5e1; border-right: 0; padding: 0.55rem 0.65rem; border-radius: 8px 0 0 8px; font-weight: 700; color: #334155;">+91</span>
+                        <input type="text" name="phone" required placeholder="9845100000" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 0 8px 8px 0;">
+                    </div>
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Email</label>
+                    <input type="email" name="email" required placeholder="driver@email.com" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Driving License Number</label>
+                    <input type="text" name="license_number" required placeholder="DL-KA-14-..." style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 1.25rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Experience (Years)</label>
+                    <input type="number" name="experience_years" value="5" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                    <button type="button" onclick="document.getElementById('addDriverModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
+                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #0284c7; color: white; font-weight: 600; cursor: pointer;">Register Driver</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Add Student Modal -->
+    <div id="addStudentModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+        <div style="background: white; border-radius: 16px; max-width: 500px; width: 100%; padding: 1.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Register School / PU Student</h3>
+                <button type="button" onclick="document.getElementById('addStudentModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+            <form method="POST" action="/school-pu/admin/student/add">
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Category</label>
+                    <select name="category" required style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                        <option value="school">School</option>
+                        <option value="pu">PU College</option>
+                    </select>
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Full Name</label>
+                    <input type="text" name="full_name" required placeholder="e.g. Varun Kumar" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Class / Grade</label>
+                        <input type="text" name="grade_or_class" placeholder="e.g. 7th Std / 1st PUC" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Section</label>
+                        <input type="text" name="section" placeholder="e.g. A" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Roll Number</label>
+                        <input type="text" name="roll_number" required placeholder="SCH-2026-..." style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Username</label>
+                        <input type="text" name="username" required placeholder="student_varun" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Email</label>
+                        <input type="email" name="email" required placeholder="student@email.com" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Emergency Phone</label>
+                        <input type="text" name="phone" placeholder="Parent contact" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                    <button type="button" onclick="document.getElementById('addStudentModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
+                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #7c3aed; color: white; font-weight: 600; cursor: pointer;">Save Student</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Add Parent Modal -->
+    <div id="addParentModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+        <div style="background: white; border-radius: 16px; max-width: 480px; width: 100%; padding: 1.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Register Parent Account</h3>
+                <button type="button" onclick="document.getElementById('addParentModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+            <form method="POST" action="/school-pu/admin/parent/add">
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Full Name</label>
+                    <input type="text" name="full_name" required placeholder="e.g. Sunil Sharma" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Phone Number</label>
+                    <input type="text" name="phone" required placeholder="9845112233" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Username</label>
+                    <input type="text" name="username" required placeholder="parent_sunil" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Email</label>
+                    <input type="email" name="email" required placeholder="parent@gmail.com" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 1.25rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Residential Address</label>
+                    <input type="text" name="address" placeholder="Gopala Extension, Shivamogga" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                    <button type="button" onclick="document.getElementById('addParentModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
+                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #047857; color: white; font-weight: 600; cursor: pointer;">Save Parent</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. Link Child to Parent Modal -->
+    <div id="linkChildModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+        <div style="background: white; border-radius: 16px; max-width: 520px; width: 100%; padding: 1.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Connect Parent Account to Child</h3>
+                <button type="button" onclick="document.getElementById('linkChildModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+            <form method="POST" action="/school-pu/admin/parent/link-child">
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Select Parent</label>
+                    <select name="parent_id" required style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                        <option th:each="p : ${parents}" th:value="${p.id}" th:text="${p.fullName} + ' (' + ${p.phone} + ')'">Parent</option>
+                    </select>
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Select Student (Child)</label>
+                    <select name="student_id" required style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                        <option th:each="st : ${students}" th:value="${st.id}" th:text="${st.fullName} + ' [' + ${#strings.toUpperCase(st.category)} + ' - ' + ${st.rollNumber} + ']'">Student</option>
+                    </select>
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Relationship</label>
+                    <select name="relationship" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                        <option value="Father">Father</option>
+                        <option value="Mother">Mother</option>
+                        <option value="Guardian">Guardian</option>
+                    </select>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Assign Bus</label>
+                        <select name="assigned_bus_id" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                            <option value="">None</option>
+                            <option th:each="b : ${buses}" th:value="${b.id}" th:text="${b.busNumber} + ' (' + ${#strings.toUpperCase(b.category)} + ')'">Bus</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Assign Route</label>
+                        <select name="assigned_route_id" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                            <option value="">None</option>
+                            <option th:each="r : ${routes}" th:value="${r.id}" th:text="${r.routeName}">Route</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Scheduled Pickup Time</label>
+                        <input type="text" name="pickup_time" value="07:45 AM" placeholder="07:45 AM" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Scheduled Drop Time</label>
+                        <input type="text" name="drop_time" value="04:15 PM" placeholder="04:15 PM" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                    <button type="button" onclick="document.getElementById('linkChildModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
+                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #0284c7; color: white; font-weight: 600; cursor: pointer;">Link Child</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. Create Route Modal -->
+    <div id="addRouteModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+        <div style="background: white; border-radius: 16px; max-width: 480px; width: 100%; padding: 1.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Create Route</h3>
+                <button type="button" onclick="document.getElementById('addRouteModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+            <form method="POST" action="/school-pu/admin/route/add">
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Route Name</label>
+                    <input type="text" name="route_name" required placeholder="e.g. School Route 2: Alkola to PES Campus" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Category</label>
+                    <select name="category" required style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                        <option value="school">School Route</option>
+                        <option value="pu">PU College Route</option>
+                    </select>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Source / Starting Point</label>
+                        <input type="text" name="source" required placeholder="Alkola" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Destination</label>
+                        <input type="text" name="destination" required placeholder="PES Campus" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                </div>
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Distance (km)</label>
+                    <input type="number" step="0.1" name="total_distance_km" value="12.0" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="margin-bottom: 1.25rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Description</label>
+                    <textarea name="description" rows="2" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;"></textarea>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                    <button type="button" onclick="document.getElementById('addRouteModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
+                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #059669; color: white; font-weight: 600; cursor: pointer;">Save Route</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 7. Add Stop Modal -->
+    <div id="addStopModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+        <div style="background: white; border-radius: 16px; max-width: 450px; width: 100%; padding: 1.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Add Stop to Route</h3>
+                <button type="button" onclick="document.getElementById('addStopModal').style.display='none'" style="border: none; background: transparent; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            </div>
+            <form method="POST" action="/school-pu/admin/stop/add">
+                <input type="hidden" id="stopRouteIdInput" name="route_id">
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600;">Stop Name</label>
+                    <input type="text" name="stop_name" required placeholder="e.g. Navule Circle" style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Latitude</label>
+                        <input type="number" step="0.00000001" name="latitude" required placeholder="13.95..." style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.85rem; font-weight: 600;">Longitude</label>
+                        <input type="number" step="0.00000001" name="longitude" required placeholder="75.54..." style="width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                    <button type="button" onclick="document.getElementById('addStopModal').style.display='none'" style="padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer;">Cancel</button>
+                    <button type="submit" style="padding: 0.6rem 1.25rem; border: none; border-radius: 8px; background: #059669; color: white; font-weight: 600; cursor: pointer;">Add Stop</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="/js/location_label.js?v=60"></script>
+
+    <script>
+        // Tab switching logic
+        function switchAdminTab(tabName, btnElement) {
+            document.querySelectorAll('.admin-tab-pane').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.sidebar-nav-btn').forEach(btn => {
+                btn.style.background = 'transparent';
+                btn.style.color = '#94a3b8';
+            });
+
+            const activeTab = document.getElementById('tab-' + tabName);
+            if (activeTab) {
+                activeTab.style.display = 'block';
+                if (btnElement) {
+                    btnElement.style.background = '#059669';
+                    btnElement.style.color = 'white';
+                }
+            }
+
+            if (tabName === 'live-map') {
+                setTimeout(() => { if (fleetMap) fleetMap.invalidateSize(); }, 200);
+            }
+        }
+
+        function openAddStopModal(routeId) {
+            document.getElementById('stopRouteIdInput').value = routeId;
+            document.getElementById('addStopModal').style.display = 'flex';
+        }
+
+        // Live Leaflet Fleet Map
+        let fleetMap = null;
+        const fleetMarkers = {};
+
+        function initFleetMap() {
+            const mapContainer = document.getElementById('adminFleetMap');
+            if (!mapContainer) return;
+
+            // Centered on Shivamogga & PESITM Campus
+            fleetMap = L.map('adminFleetMap').setView([13.9450, 75.5450], 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(fleetMap);
+
+            refreshFleetLocations();
+            setInterval(refreshFleetLocations, 4000);
+        }
+
+        async function refreshFleetLocations() {
+            try {
+                const res = await fetch('/api/admin/active-fleet-locations');
+                const data = await res.json();
+                if (!data || !data.fleet) return;
+
+                const busIcon = L.divIcon({
+                    className: 'custom-bus-marker',
+                    html: `<div style="background: #059669; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); font-size: 16px;"><i class="fa-solid fa-bus"></i></div>`,
+                    iconSize: [36, 36],
+                    iconAnchor: [18, 18]
+                });
+
+                data.fleet.forEach(item => {
+                    if (item.has_location) {
+                        const latLng = [item.latitude, item.longitude];
+                        const resolver = window.LocationLabelResolver;
+                        const esc = resolver ? resolver.escapeHtml : (s) => String(s ?? '');
+                        const locKey = resolver ? resolver.makeKey(item.latitude, item.longitude) : null;
+                        const cached = resolver ? resolver.getCached(item.latitude, item.longitude) : null;
+                        const makePopup = (geo) => `
+                            <div style="font-family: 'Inter', sans-serif; padding: 4px; max-width: 240px;">
+                                <strong style="font-size: 14px; color: #0f172a;">${esc(item.bus_number)}</strong><br>
+                                <span style="font-size: 12px; color: #059669; font-weight: 600;">${esc(item.bus_name)}</span><br>
+                                <span style="font-size: 12px; color: #64748b;">Driver: ${esc(item.driver_name || 'N/A')}</span><br>
+                                <span style="font-size: 11px; color: #475569;">Route: ${esc(item.route_name || 'Assigned')}</span><br>
+                                ${geo && geo.full_address ? `<span style="font-size: 11px; color: #0f172a; display:block; margin: 3px 0;"><strong>Location:</strong> ${esc(geo.full_address)}</span>` : `<span style="font-size: 11px; color: #64748b;">GPS: ${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}</span><br>`}
+                                <span style="font-size: 11px; color: #10b981;">Speed: ${item.speed || 0} km/h</span>
+                            </div>
+                        `;
+                        const popupContent = makePopup(cached);
+
+                        if (fleetMarkers[item.bus_id]) {
+                            fleetMarkers[item.bus_id].setLatLng(latLng);
+                            fleetMarkers[item.bus_id].setPopupContent(popupContent);
+                        } else {
+                            const marker = L.marker(latLng, { icon: busIcon }).addTo(fleetMap);
+                            marker.bindPopup(popupContent);
+                            fleetMarkers[item.bus_id] = marker;
+                        }
+                        if (resolver && !cached && locKey) {
+                            resolver.resolve(item.latitude, item.longitude).then((geo) => {
+                                const m = fleetMarkers[item.bus_id];
+                                if (m && resolver.makeKey(m.getLatLng().lat, m.getLatLng().lng) === locKey) {
+                                    m.setPopupContent(makePopup(geo));
+                                }
+                            });
+                        }
+                    }
+                });
+            } catch (err) {
+                console.warn("Fleet refresh:", err);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initFleetMap();
+
+            // Check URL tab parameter e.g. ?tab=buses
+            const params = new URLSearchParams(window.location.search);
+            const tab = params.get('tab');
+            if (tab) {
+                const targetBtn = document.querySelector(`.sidebar-nav-btn[data-tab="${tab}"]`);
+                switchAdminTab(tab, targetBtn);
+            }
+        });
+    </script>
+
+</body>
+</html>
