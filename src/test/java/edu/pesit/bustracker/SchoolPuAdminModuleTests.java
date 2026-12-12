@@ -142,12 +142,22 @@ class SchoolPuAdminModuleTests {
         assertEquals("in_repair", oldBus.getStatus());
 
         // Parent tracking child on route 101 must immediately see replacement bus & replacement driver
-        User schoolParentUser = userDao.findByUsername("schoolparent");
-        assertNotNull(schoolParentUser);
-        Parent parent = parentDao.findByUserId(schoolParentUser.getId());
-        assertNotNull(parent);
-        assertFalse(parent.getChildren().isEmpty());
-        ParentStudentMap child = parent.getChildren().get(0);
+        Student tstStudent = userDao.registerSchoolPuStudent(
+                "tstspstu", "tstspstu@transitx.local", "hash", "Test School Child",
+                "SCH-TST-901", "School", "9998887700", "school", "6th", "A");
+        Integer tstStuId = jdbcTemplate.queryForObject(
+                "SELECT id FROM students WHERE roll_number = 'SCH-TST-901'", Integer.class);
+        assertNotNull(tstStuId);
+        userDao.updateStudentTransitAssignment(tstStuId, origBusId, 101, null, null, "07:45 AM", "04:00 PM");
+
+        Parent tstParent = parentDao.createParent(
+                "tstsppar", "tstsppar@transitx.local", "hash", "Test School Parent", "9888877766", "Shivamogga");
+        parentDao.linkChildToParent(tstParent.getId(), tstStuId, "Parent", origBusId, 101, null, null, "07:45 AM", "04:00 PM");
+
+        Parent reloadedParent = parentDao.findById(tstParent.getId());
+        assertNotNull(reloadedParent);
+        assertFalse(reloadedParent.getChildren().isEmpty());
+        ParentStudentMap child = reloadedParent.getChildren().get(0);
         assertEquals("KA-14-SCH-TST", child.getBusNumber());
         assertEquals("Spare School Driver", child.getDriverName());
         assertEquals("9998887776", child.getDriverPhone());

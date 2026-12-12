@@ -957,7 +957,7 @@ public class SchoolPuAdminController {
             String etaText = "--";
 
             if (isOnTrip) {
-                BusLocation loc = locationDao.findLatestLocationByTripId(activeTrip.getId());
+                BusLocation loc = locationDao.findLatestLocationByTripId(activeTrip.getId(), b.getId());
                 if (loc != null) {
                     if (loc.getLatitude() != null) lat = loc.getLatitude().doubleValue();
                     if (loc.getLongitude() != null) lon = loc.getLongitude().doubleValue();

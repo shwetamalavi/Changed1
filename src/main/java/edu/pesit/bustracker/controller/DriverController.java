@@ -184,8 +184,6 @@ public class DriverController {
                 resp.put("error", "Cannot start trip: Your driver status is '" + driver.getStatus() + "'.");
                 return ResponseEntity.status(403).body(resp);
             }
-                return ResponseEntity.badRequest().body(resp);
-            }
             if (driver.getAssignedBusId() == null || driver.getAssignedRouteId() == null) {
                 resp.put("success", false);
                 resp.put("error", "Not Assigned: Transport Admin has not assigned a bus and route to your driver account.");

@@ -86,7 +86,7 @@ public class BusDao {
     public Bus findById(Integer id) {
         String sql = """
             SELECT
-                b.id, b.bus_number, b.bus_name, b.capacity, b.status, b.created_at,
+                b.id, b.bus_number, b.bus_name, b.capacity, b.status, b.category, b.created_at,
                 b.assigned_route_id,
                 ar.route_name AS assigned_route_name,
                 t.id AS active_trip_id,
